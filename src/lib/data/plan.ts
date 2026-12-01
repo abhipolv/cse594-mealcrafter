@@ -4,8 +4,9 @@ import { db, schema } from "@/lib/db";
 import type { PlanRow, Recipe } from "@/lib/db/schema";
 import { addDays, today as todayIso } from "@/lib/time";
 import { expiryOf } from "@/lib/items";
-import { mealForDay, thawNeeds } from "@/lib/plan-logic";
+import { mealForDay, ruleBreaks, thawNeeds } from "@/lib/plan-logic";
 import { getItems } from "./items";
+import { getProfile, ruleContext } from "./profile";
 
 export type Meal = typeof schema.plannedMeals.$inferSelect;
 
@@ -139,15 +140,21 @@ export type DayRow = {
   meal: Meal | null;
   saved: { name: string; useBy: string | null }[];
   thaw: string[];
+  /** Rule filter reasons when a planned meal no longer fits the user's rules (rules changed after planning). */
+  breaks: string[];
 };
 
 /** Everything 12, 13 and 16 show: one row per day of this week. */
 export async function getWeekView(userId: string) {
   const today = todayIso();
   const days = planWeek(today);
-  const [meals, items] = await Promise.all([getMeals(userId, days[0], days[6]), getItems(userId, ["ready", "reserved"])]);
+  const [meals, items, profile] = await Promise.all([getMeals(userId, days[0], days[6]), getItems(userId, ["ready", "reserved"]), getProfile(userId)]);
   const planItems = items.map((i) => ({ ...i, useByDay: expiryOf(i).day }));
   const thaw = thawNeeds(meals, planItems, today);
+  // Planned meals are checked against today's rules, so a rule added later shows a warning (no automatic replan).
+  const ctx = ruleContext(profile);
+  const recipeIds = [...new Set(meals.flatMap((m) => (m.status === "planned" ? (m.recipe?.ingredients ?? []) : []).map((g) => g.itemId)).filter((x): x is string => !!x))];
+  const recipeItems = recipeIds.length ? await getItems(userId, undefined, recipeIds) : [];
   const rows: DayRow[] = days.map((day) => {
     const meal = mealForDay(meals, day);
     return {
@@ -155,6 +162,7 @@ export async function getWeekView(userId: string) {
       meal,
       saved: meal ? planItems.filter((i) => i.status === "reserved" && i.reservedForMealId === meal.id).map((i) => ({ name: i.name, useBy: i.useByDay })) : [],
       thaw: meal ? thaw.filter((t) => t.meal.id === meal.id).map((t) => t.item.name) : [],
+      breaks: meal?.status === "planned" && day >= today ? ruleBreaks(meal, ctx.tags, ctx.customWords, recipeItems) : [],
     };
   });
   return { today, days, rows, meals, items: planItems };

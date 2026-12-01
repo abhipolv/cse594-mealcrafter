@@ -63,7 +63,7 @@ export default async function ProfilePage() {
       ) : (
         <section className="card-check flex flex-col gap-2">
           <h2 className="text-[17px] font-semibold">Anything else?</h2>
-          <p className="text-[15px] leading-snug">Often forgotten: no pork, no gelatin, no alcohol in cooking.</p>
+          <p className="text-[15px] leading-snug">No rules yet. Add a religious, cultural or ethical rule, or type your own.</p>
           <Link href="/setup/rules?from=profile" className="btn btn-sm mt-1 self-start">
             Add a rule
           </Link>

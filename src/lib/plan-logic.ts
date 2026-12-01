@@ -1,5 +1,8 @@
 // Pure week-plan logic for 01, 12 and 15.
 import { daysBetween } from "@/lib/time";
+import { checkMeal, type FilterItem } from "@/lib/rules/filter";
+import type { RuleTag } from "@/lib/rules/taxonomy";
+import type { Recipe } from "@/lib/db/schema";
 
 export type PlanMeal = { id: string; day: string; title: string; status: "planned" | "skipped" | "moved" | "cooked"; createdAt: Date };
 export type PlanItem = { id: string; name: string; state: string; status: string; reservedForMealId: string | null; useByDay: string | null };
@@ -64,4 +67,28 @@ export function moveTarget<M extends PlanMeal>(
     return { day, displaced: there && there.status === "planned" ? there : null, usesEverything };
   }
   return null;
+}
+
+/**
+ * Why a planned meal breaks the user's rules as they are now (rule filter
+ * reasons), or [] when it still fits. Only the rules are checked: whether the
+ * food is still in the fridge is not a rule problem, so items count as ready.
+ * A meal planned without a recipe is checked by the words in its title.
+ * Used to warn on the plan after the rules change; nothing is replanned.
+ */
+export function ruleBreaks(
+  meal: { title: string; recipe: Pick<Recipe, "ingredients"> | null },
+  tags: readonly RuleTag[],
+  customWords: readonly string[],
+  items: FilterItem[],
+): string[] {
+  const inventory = new Map(items.map((i) => [i.id, { ...i, status: "ready" }]));
+  const ingredients = meal.recipe?.ingredients ?? [{ name: meal.title }];
+  const r = checkMeal(
+    ingredients.map((g) => ({ name: g.name, itemId: g.itemId })),
+    tags,
+    inventory,
+    customWords,
+  );
+  return r.reasons.filter((x) => !x.endsWith(": not in your fridge"));
 }

@@ -24,7 +24,7 @@ export const SCREENS: Screen[] = [
   // ---- Track A: first-run setup (no bottom bar) ----
   { code: "G01", title: "Welcome", route: "/setup", figmaNode: "96:960", track: "A setup+profile", updates: [] },
   { code: "G02", title: "Foods you never eat", route: "/setup/never-eat", figmaNode: "96:982", track: "A setup+profile", updates: [5], notes: "'None apply' must wait for Next (E2)." },
-  { code: "G03", title: "Rules you follow", route: "/setup/rules", figmaNode: "96:1029", track: "A setup+profile", updates: [5], notes: "Merge the religious and ethical lists; make the often-forgotten reminder clear (E2)." },
+  { code: "G03", title: "Rules you follow", route: "/setup/rules", figmaNode: "96:1029", track: "A setup+profile", updates: [5], notes: "Merge the religious and ethical lists (E2). Custom rules typed next to the chips. The often-forgotten reminder was removed after team testing." },
   { code: "G04", title: "Budget and time", route: "/setup/budget", figmaNode: "96:1081", track: "A setup+profile", updates: [5], notes: "Buttons must not shift when selected (E2)." },
   { code: "G05", title: "Your kitchen", route: "/setup/kitchen", figmaNode: "96:1141", track: "A setup+profile", updates: [5, 8], notes: "Shared fridge; people you cook for, with their agreement (update 8)." },
   { code: "G06", title: "Your profile (summary)", route: "/setup/summary", figmaNode: "96:1185", track: "A setup+profile", updates: [] },

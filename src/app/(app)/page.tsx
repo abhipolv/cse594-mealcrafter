@@ -146,7 +146,15 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             {upcoming.map((r) => (
               <li key={r.day} className="grid grid-cols-[52px_1fr] text-[15px]">
                 <span className="font-semibold">{r.day === today ? "Today" : formatDay(r.day, { weekday: "short" })}</span>
-                <span>{r.meal!.title}</span>
+                <span>
+                  {r.meal!.title}
+                  {r.breaks.length > 0 && (
+                    <span className="chip-maize ml-2 !text-[12px]">
+                      <Icon name="alert" size={12} className="mr-1" />
+                      Breaks your rules now
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

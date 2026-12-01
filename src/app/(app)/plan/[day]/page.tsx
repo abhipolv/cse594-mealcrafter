@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { getWeekView } from "@/lib/data/plan";
 import { formatDay } from "@/lib/time";
+import { humanizeReason } from "@/lib/rules-text";
 import { ScreenView } from "@/components/screen-view";
 import { PageHeader } from "@/components/page-header";
 import { Icon } from "@/components/icons";
@@ -35,6 +36,21 @@ export default async function DaySheetPage({ params }: PageProps<"/plan/[day]">)
       <Sheet behind={behind} label={`${weekday} dinner`}>
         <p className="text-[14px] font-medium text-ink-2">{weekday}</p>
         <h1 className="text-[22px] leading-tight font-bold">{meal?.title ?? "Nothing planned"}</h1>
+        {row.breaks.length > 0 && (
+          <section role="alert" className="card-check flex flex-col gap-1">
+            <h2 className="flex items-center gap-2 text-[16px] font-semibold">
+              <Icon name="alert" size={20} />
+              This meal breaks your rules now
+            </h2>
+            <p className="text-[14px] text-ink-2">Your rules changed after you planned it. I did not change the plan.</p>
+            <ul className="text-[14px]">
+              {row.breaks.map((r) => (
+                <li key={r}>- {meal?.recipe ? humanizeReason(r) : `the name says ${r.slice(r.lastIndexOf(": ") + 2)}`}</li>
+              ))}
+            </ul>
+            <p className="text-[14px] text-ink-2">Swap it for something else, or skip it.</p>
+          </section>
+        )}
 
         {meal?.status === "planned" ? (
           <>

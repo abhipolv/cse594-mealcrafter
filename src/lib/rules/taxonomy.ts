@@ -78,9 +78,6 @@ export const RULE_KEYWORDS: Record<RuleTag, string[]> = {
   animal_products: [...PORK, ...BEEF, ...POULTRY, ...FISH, ...SHELLFISH, ...MILK, ...EGG, "lamb", "goat", "meat", "honey", "gelatin"],
 };
 
-/** Rules people often forget to report (Stage 1: halal only came up when asked about pork). */
-export const OFTEN_FORGOTTEN: RuleTag[] = ["pork", "gelatin", "alcohol"];
-
 /**
  * Setup choices on G03 and the rule tags each one adds. The filter enforces
  * the tags; `limits` is shown to the user so they know what is not checked.
