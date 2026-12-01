@@ -14,7 +14,7 @@ export type SaveCounts = { added: number; toCheck: number; unclear: number; upda
 export async function saveScanItems(userId: string, scanId: string, items: NewItem[]): Promise<SaveCounts> {
   const counts: SaveCounts = { added: 0, toCheck: 0, unclear: 0, updated: 0 };
   const existing = await db
-    .select({ id: schema.items.id, name: schema.items.name, status: schema.items.status })
+    .select({ id: schema.items.id, name: schema.items.name, status: schema.items.status, evidence: schema.items.evidence })
     .from(schema.items)
     .where(
       and(eq(schema.items.userId, userId), inArray(schema.items.status, ["ready", "needs_check", "reserved", "not_mine", "unclear"])),
@@ -30,7 +30,8 @@ export async function saveScanItems(userId: string, scanId: string, items: NewIt
           .update(schema.items)
           .set({
             scanId,
-            evidence: item.evidence,
+            // Keep the user's earlier "No tree nuts" style answers across rescans.
+            evidence: match.evidence.clearedTags ? { ...item.evidence, clearedTags: match.evidence.clearedTags } : item.evidence,
             ...(item.quantity ? { quantity: item.quantity } : {}),
             updatedAt: new Date(),
           })
@@ -39,7 +40,7 @@ export async function saveScanItems(userId: string, scanId: string, items: NewIt
         continue;
       }
       await tx.insert(schema.items).values({ userId, scanId, ...item });
-      byName.set(key, { id: "", name: item.name, status: item.status });
+      byName.set(key, { id: "", name: item.name, status: item.status, evidence: item.evidence });
       if (item.status === "needs_check") counts.toCheck++;
       else if (item.status === "unclear") counts.unclear++;
       else counts.added++;

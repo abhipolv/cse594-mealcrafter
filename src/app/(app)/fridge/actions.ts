@@ -8,6 +8,8 @@ import { requireUser } from "@/lib/auth/session";
 import { logEvent } from "@/lib/events-server";
 import { today } from "@/lib/time";
 import { isPlainFood } from "@/lib/foodkeeper";
+import { matchTags } from "@/lib/rules/filter";
+import { RULE_TAGS } from "@/lib/rules/taxonomy";
 import { getProfile, ruleContext } from "@/lib/data/profile";
 
 const Id = z.string().uuid();
@@ -66,6 +68,10 @@ export async function editItem(_prev: EditState, formData: FormData): Promise<Ed
   const ctx = ruleContext(await getProfile(user.id));
   const plain = isPlainFood(name, state);
   const mustCheck = renamed && !plain && (ctx.tags.length > 0 || ctx.customWords.length > 0);
+  // Naming something the recognizer could not see is the user identifying it, so it leaves "unclear".
+  const status = mustCheck && (item.status === "ready" || item.status === "unclear") ? "needs_check" : item.status === "unclear" ? "ready" : item.status;
+  const evidence = { ...item.evidence };
+  delete evidence.clearedTags; // earlier answers were about the old name
   await db
     .update(schema.items)
     .set({
@@ -80,7 +86,9 @@ export async function editItem(_prev: EditState, formData: FormData): Promise<Ed
         ? {
             confidence: "high" as const,
             contentsKnown: plain,
-            status: mustCheck && item.status === "ready" ? ("needs_check" as const) : item.status,
+            mayContain: [...new Set([...item.mayContain, ...matchTags(name, RULE_TAGS)])],
+            evidence,
+            status,
           }
         : {}),
     })

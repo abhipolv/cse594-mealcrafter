@@ -1,5 +1,5 @@
-// G07 Add food. Figma 96:1219. Track B. Update 5 (E2): "Fridge photo" opens
-// the photo capture, not video. A shared fridge goes through consent (G08) first.
+// G07 Add food. Figma 96:1219. Track B. Photo or typed entry only: video and
+// receipt were removed after team testing. A shared fridge goes through consent (G08) first.
 import { requireUser } from "@/lib/auth/session";
 import { getProfile } from "@/lib/data/profile";
 import { ScreenView } from "@/components/screen-view";
@@ -12,12 +12,10 @@ export default async function AddFoodPage({ searchParams }: PageProps<"/add">) {
   const profile = await getProfile(user.id);
   const firstRun = (await searchParams).first === "1";
   const needsConsent = profile?.fridgeShared === true && !profile.fridgeConsentAt;
-  const scan = (mode: "video" | "photo") => (needsConsent ? `/add/consent?next=${mode}` : `/add/scan?mode=${mode}`);
+  const photo = needsConsent ? "/add/consent" : "/add/scan?mode=photo";
 
   const options: { href: string; icon: IconName; title: string; sub: string; target: string; recommended?: boolean }[] = [
-    { href: scan("video"), icon: "video", title: "Fridge video", sub: "Shelves, door and drawers in about 15 s", target: "video", recommended: true },
-    { href: scan("photo"), icon: "camera", title: "Fridge photo", sub: "One shot of what is inside", target: "photo" },
-    { href: "/add/scan?mode=receipt", icon: "receipt", title: "Receipt", sub: "A photo of your grocery receipt", target: "receipt" },
+    { href: photo, icon: "camera", title: "Fridge photo", sub: "Up to 3 shots of what is inside", target: "photo", recommended: true },
     { href: "/add/scan?mode=typed", icon: "pencil", title: "Type it in", sub: "List what you have", target: "typed" },
   ];
 

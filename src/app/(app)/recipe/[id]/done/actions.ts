@@ -58,9 +58,11 @@ export async function cookMeal(formData: FormData) {
       // The leftover holds whatever went into the meal, so it carries their rule tags.
       const tags = new Set<RuleTag>(touched.flatMap((i) => i.mayContain));
       for (const g of recipe.ingredients) matchTags(g.name, RULE_TAGS).forEach((t) => tags.add(t));
+      const name = `${recipe.title} (leftover)`.slice(0, 80);
+      matchTags(name, RULE_TAGS).forEach((t) => tags.add(t));
       await tx.insert(schema.items).values({
         userId: user.id,
-        name: `${recipe.title} (leftover)`.slice(0, 80),
+        name,
         quantity: recipe.leftovers,
         state: "leftover",
         status: "ready",

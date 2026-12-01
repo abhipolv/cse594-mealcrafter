@@ -3,40 +3,6 @@
 import type { Recognition, RecognizeInput, SuggestedMeal, SuggestInput } from "./types";
 
 export function mockRecognize(input: RecognizeInput): Recognition {
-  if (input.source === "receipt") {
-    return {
-      items: [
-        {
-          name: "Granola",
-          quantity: null,
-          state: "pantry",
-          where: null,
-          confidence: "medium",
-          may_contain: ["tree_nuts"],
-          contents_known: false,
-          evidence_text: "KIND GRANOLA ALMND 4.99",
-          image_index: 0,
-          box: null,
-          check_reason: "The receipt line may say almond. Does it have tree nuts?",
-        },
-        {
-          name: "Shredded cheddar",
-          quantity: null,
-          state: "raw",
-          where: null,
-          confidence: "high",
-          may_contain: ["milk"],
-          contents_known: true,
-          evidence_text: "SHRD CHDR 8OZ 3.49",
-          image_index: 0,
-          box: null,
-          check_reason: null,
-        },
-      ],
-      unclear: [],
-      skipped_private: 0,
-    };
-  }
   return {
     items: [
       item("Bell peppers", "x2", "raw", "left drawer", "high", [], true, { x: 0.08, y: 0.7, w: 0.3, h: 0.2 }),

@@ -89,7 +89,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     reminders.push(
       <TrackLink key="scan" href="/add" screen="01" target="rescan_reminder" className="card pressable flex flex-col gap-1">
         <span className="text-[17px] font-semibold">{age === null ? "Show me your fridge" : `Your fridge list is ${age} days old`}</span>
-        <span className="text-[15px] text-ink-2">A 15-second video keeps your meal ideas accurate.</span>
+        <span className="text-[15px] text-ink-2">A quick photo keeps your meal ideas accurate.</span>
       </TrackLink>,
     );
   }

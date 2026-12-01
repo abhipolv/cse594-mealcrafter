@@ -5,16 +5,15 @@ import { saveProfile } from "@/lib/data/profile";
 import { logEvent } from "@/lib/events-server";
 
 /** G08: the user confirms their roommates agreed to fridge photos being analyzed. */
-export async function giveConsent(formData: FormData) {
+export async function giveConsent() {
   const user = await requireUser();
-  const next = formData.get("next") === "photo" ? "photo" : "video";
   await saveProfile(user.id, { fridgeConsentAt: new Date() });
-  await logEvent(user.id, "consent", "G08", { answer: "agreed", next });
-  redirect(`/add/scan?mode=${next}`);
+  await logEvent(user.id, "consent", "G08", { answer: "agreed", next: "photo" });
+  redirect("/add/scan?mode=photo");
 }
 
-export async function chooseReceipt() {
+export async function chooseTyped() {
   const user = await requireUser();
-  await logEvent(user.id, "consent", "G08", { answer: "receipt_instead" });
-  redirect("/add/scan?mode=receipt");
+  await logEvent(user.id, "consent", "G08", { answer: "typed_instead" });
+  redirect("/add/scan?mode=typed");
 }

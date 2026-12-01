@@ -18,7 +18,7 @@ export default async function WelcomePage() {
           I can
         </h2>
         <ul className="flex flex-col gap-2 text-[15px] leading-snug">
-          {["Find food in a fridge video, photo or receipt", "Track if food is frozen, raw, cooked or leftover", "Suggest meals for tonight or the week"].map((t) => (
+          {["Find food in a fridge photo or a typed list", "Track if food is frozen, raw, cooked or leftover", "Suggest meals for tonight or the week"].map((t) => (
             <li key={t} className="flex gap-2">
               <Icon name="check" size={18} className="mt-px shrink-0" />
               {t}

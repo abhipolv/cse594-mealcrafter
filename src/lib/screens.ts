@@ -31,9 +31,9 @@ export const SCREENS: Screen[] = [
   { code: "17", title: "Profile", route: "/profile", figmaNode: "4:456", track: "A setup+profile", updates: [5], tab: "profile" },
 
   // ---- Track B: adding food, recognizer, review cards ----
-  { code: "G07", title: "Add food", route: "/add", figmaNode: "96:1219", track: "B scan+check", updates: [5], notes: "Fridge video, photo, receipt, typed. 'Fridge photo' must open the photo capture, not video (E2)." },
+  { code: "G07", title: "Add food", route: "/add", figmaNode: "96:1219", track: "B scan+check", updates: [5], notes: "Fridge photo or typed. Video and receipt were removed after team testing." },
   { code: "G08", title: "Consent (shared fridge)", route: "/add/consent", figmaNode: "96:1249", track: "B scan+check", updates: [], notes: "Skipped when the fridge is not shared. Must name the AI provider that receives the photos." },
-  { code: "G09", title: "Scan", route: "/add/scan", figmaNode: "96:1273", track: "B scan+check", updates: [], notes: "Capture video or photos; frames resized on the phone; items appear as they are recognized." },
+  { code: "G09", title: "Scan", route: "/add/scan", figmaNode: "96:1273", track: "B scan+check", updates: [], notes: "Capture up to 3 photos, resized on the phone; or a typed list with a place per item." },
   { code: "G10", title: "Scan results", route: "/add/results", figmaNode: "96:1291", track: "B scan+check", updates: [4], notes: "Finish button must be visible without scrolling past the list (E2)." },
   { code: "G11", title: "Check items (review cards)", route: "/check", figmaNode: "98:987", track: "B scan+check", updates: [1, 4], notes: "One question per card, buttons worded as answers. Distinct confidence levels, fewer cards at once, rule-related first, skip allowed. Same as Task 2 screen 05 (3:134)." },
 

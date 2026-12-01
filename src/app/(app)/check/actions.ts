@@ -16,9 +16,11 @@ const AnswerInput = z.object({
 
 export type AnswerValue = z.infer<typeof AnswerInput>["answer"];
 
-export type AnswerResult = { ok: true; checkId: string; label: string } | { ok: false; error: string };
+/** `stillOpen`: the item needs another answer (naming it raised a rules question). */
+export type AnswerResult = { ok: true; checkId: string; label: string; stillOpen: boolean } | { ok: false; error: string };
 
-const SNAPSHOT = ["name", "status", "confidence", "mayContain", "contentsKnown"] as const;
+// Evidence holds the tags the user cleared, so Undo has to put it back too.
+const SNAPSHOT = ["name", "status", "confidence", "mayContain", "contentsKnown", "evidence"] as const;
 
 function revalidate() {
   revalidatePath("/check");
@@ -70,7 +72,7 @@ export async function answerCheck(input: z.input<typeof AnswerInput>): Promise<A
   });
 
   revalidate();
-  return { ok: true, checkId, label };
+  return { ok: true, checkId, label, stillOpen: answer !== "skip" && patch.status === "needs_check" };
 }
 
 /** Puts an item back the way it was before an answer (the card's Undo). */
@@ -89,13 +91,20 @@ export async function undoCheck(checkId: string): Promise<{ ok: boolean }> {
     confidence: z.enum(schema.CONFIDENCES),
     mayContain: z.array(z.string()),
     contentsKnown: z.boolean(),
+    // Older checks were saved before evidence was part of the snapshot.
+    evidence: z.record(z.string(), z.unknown()).optional(),
   });
   const restore = Restore.safeParse(b);
   if (!restore.success) return { ok: false };
   await db.transaction(async (tx) => {
     await tx
       .update(schema.items)
-      .set({ ...restore.data, mayContain: restore.data.mayContain as typeof schema.items.$inferSelect.mayContain, updatedAt: new Date() })
+      .set({
+        ...restore.data,
+        mayContain: restore.data.mayContain as typeof schema.items.$inferSelect.mayContain,
+        evidence: (restore.data.evidence as typeof schema.items.$inferSelect.evidence | undefined) ?? undefined,
+        updatedAt: new Date(),
+      })
       .where(and(eq(schema.items.id, check.itemId), eq(schema.items.userId, user.id)));
     await tx.insert(schema.itemChecks).values({
       itemId: check.itemId,

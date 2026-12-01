@@ -1,6 +1,7 @@
 import type { ItemView } from "@/lib/data/items";
 import { cropStyle } from "@/lib/crop";
 import { formatMoment } from "@/lib/time";
+import { ZoomPhoto } from "./zoom-photo";
 
 const SOURCE: Record<NonNullable<ItemView["scanSource"]>, string> = {
   video: "Video",
@@ -34,12 +35,16 @@ export function PhotoCrop({ item, size = 88 }: { item: Pick<ItemView, "media" | 
   );
 }
 
-/** Gray box with the photo crop or the text the recognizer read (N2: evidence on every scanned item). */
+/** Gray box with the photo crop (tap to enlarge) or the text the recognizer read (N2: evidence on every scanned item). */
 export function EvidenceBox({ item }: { item: ItemView }) {
   const text = item.evidence.text;
   return (
     <div className="flex gap-3 rounded-[10px] bg-fill p-3">
-      <PhotoCrop item={item} />
+      {item.media && (
+        <ZoomPhoto mediaId={item.media.id} width={item.media.width} height={item.media.height} box={item.evidence.box} name={item.name}>
+          <PhotoCrop item={item} />
+        </ZoomPhoto>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-[11px] font-semibold tracking-[0.04em] text-ink-2 uppercase">{evidenceLabel(item)}</p>
         {text ? (

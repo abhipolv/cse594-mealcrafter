@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAnswer, groupFridge, reviewQuestion, sortForReview, expiryOf, type ItemLike, type RuleContext } from "./items";
+import { applyAnswer, groupFridge, keptOutReason, reviewQuestion, sortForReview, expiryOf, type ItemLike, type RuleContext } from "./items";
 
 const sam: RuleContext = { tags: ["peanuts", "tree_nuts"], customWords: [], fridgeShared: true };
 
@@ -54,8 +54,27 @@ describe("reviewQuestion", () => {
 describe("applyAnswer", () => {
   const q = reviewQuestion(pesto, sam);
 
-  it("clears only the asked tag on 'No tree nuts'", () => {
-    expect(applyAnswer(pesto, sam, q, "none")).toEqual({ status: "ready", contentsKnown: true, mayContain: [] });
+  it("clears only the asked tag on 'No tree nuts', and records it", () => {
+    expect(applyAnswer(pesto, sam, q, "none")).toEqual({
+      status: "ready",
+      contentsKnown: true,
+      mayContain: [],
+      evidence: { clearedTags: ["tree_nuts"] },
+    });
+  });
+
+  it("moves a confirmed item whose name has a rule keyword to ready to cook", () => {
+    // Bug from team testing: "Basil pesto" stayed kept out after "No tree nuts".
+    const confirmed = { ...pesto, ...applyAnswer(pesto, sam, q, "none") };
+    expect(keptOutReason(confirmed, sam)).toBeNull();
+    expect(groupFridge([confirmed], sam).ready.map((i) => i.name)).toEqual(["Basil pesto"]);
+    // Without the recorded answer, the name alone still keeps it out.
+    expect(keptOutReason({ ...confirmed, evidence: {} }, sam)).toMatch(/tree nuts/);
+  });
+
+  it("forgets the answer when 'Has' is chosen after it", () => {
+    const confirmed = { ...pesto, ...applyAnswer(pesto, sam, q, "none") };
+    expect(applyAnswer(confirmed, sam, q, "has").evidence).toEqual({});
   });
 
   it("keeps the item out of meals on 'Has' and 'Not sure'", () => {

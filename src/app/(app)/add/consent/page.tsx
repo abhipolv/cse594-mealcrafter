@@ -7,13 +7,12 @@ import { photoRecipient } from "@/lib/ai";
 import { ScreenView } from "@/components/screen-view";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
-import { giveConsent, chooseReceipt } from "./actions";
+import { giveConsent, chooseTyped } from "./actions";
 
-export default async function ConsentPage({ searchParams }: PageProps<"/add/consent">) {
+export default async function ConsentPage() {
   const user = await requireUser();
-  const next = (await searchParams).next === "photo" ? "photo" : "video";
   const profile = await getProfile(user.id);
-  if (!profile?.fridgeShared || profile.fridgeConsentAt) redirect(`/add/scan?mode=${next}`);
+  if (!profile?.fridgeShared || profile.fridgeConsentAt) redirect("/add/scan?mode=photo");
   const n = profile.roommates;
   const recipient = photoRecipient();
 
@@ -23,7 +22,7 @@ export default async function ConsentPage({ searchParams }: PageProps<"/add/cons
       <PageHeader
         back="/add"
         title={n === 1 ? "Your roommate" : "Your roommates"}
-        subtitle={`${n > 0 ? `${n} ${n === 1 ? "roommate shares" : "roommates share"}` : "Others share"} this fridge. Their food may appear in the ${next}.`}
+        subtitle={`${n > 0 ? `${n} ${n === 1 ? "roommate shares" : "roommates share"}` : "Others share"} this fridge. Their food may appear in the photo.`}
       />
       <section className="note flex flex-col gap-1.5 !p-4">
         <h2 className="text-[17px] font-semibold">Have they agreed?</h2>
@@ -39,12 +38,11 @@ export default async function ConsentPage({ searchParams }: PageProps<"/add/cons
         </p>
       </section>
       <form action={giveConsent} className="flex flex-col gap-3 pt-1">
-        <input type="hidden" name="next" value={next} />
         <SubmitButton pending="Saving...">Yes, they agreed</SubmitButton>
       </form>
-      <form action={chooseReceipt}>
+      <form action={chooseTyped}>
         <SubmitButton className="btn w-full" pending="Opening...">
-          Use a receipt instead
+          Type it in instead
         </SubmitButton>
       </form>
     </main>
