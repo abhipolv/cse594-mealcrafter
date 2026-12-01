@@ -16,10 +16,58 @@ import { PageHeader } from "@/components/page-header";
 import { TrackEvent } from "@/components/track-event";
 import { planMeal } from "../../plan/actions";
 import { MealCards, type MealCardData } from "./meal-cards";
+import { SubmitButton } from "@/components/submit-button";
+import { rerunMeals } from "../actions";
+import { FindingMeals, Spinner } from "../finding-meals";
+import { MAX_MINUTES } from "../minutes";
+
+/** Runs the search again from 09 with one setting changed (update 7 "Use it anyway", "Try with more time"). */
+function Rerun({
+  request,
+  from,
+  minutes,
+  allowReserved,
+  label,
+  className,
+  target,
+}: {
+  request: { readyOnly: boolean; forDay?: string };
+  from: string;
+  minutes: number;
+  allowReserved: boolean;
+  label: string;
+  className: string;
+  target: string;
+}) {
+  return (
+    <form action={rerunMeals} className="flex w-full flex-col gap-2">
+      <input type="hidden" name="from" value={from} />
+      <input type="hidden" name="minutes" value={minutes} />
+      <input type="hidden" name="readyOnly" value={request.readyOnly ? "on" : ""} />
+      <input type="hidden" name="allowReserved" value={allowReserved ? "1" : ""} />
+      <input type="hidden" name="forDay" value={request.forDay ?? ""} />
+      <input type="hidden" name="target" value={target} />
+      <SubmitButton
+        className={className}
+        pending={
+          <>
+            <Spinner />
+            Finding meals...
+          </>
+        }
+      >
+        {label}
+      </SubmitButton>
+      <FindingMeals />
+    </form>
+  );
+}
 
 export default async function MealResultsPage({ searchParams }: PageProps<"/cook/results">) {
   const user = await requireUser();
-  const id = (await searchParams).s;
+  const sp = await searchParams;
+  const id = sp.s;
+  const failed = sp.failed === "1";
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) notFound();
   const [row] = await db
     .select()
@@ -89,7 +137,7 @@ export default async function MealResultsPage({ searchParams }: PageProps<"/cook
   });
 
   // Why food was not offered at all, not only meals the filter removed.
-  const notShown: { text: string; action?: { href: string; label: string } }[] = [];
+  const notShown: { text: string; action?: { href: string; label: string }; useAnyway?: boolean }[] = [];
   for (const f of [...row.filteredOut, ...lateFiltered]) {
     notShown.push({ text: `${f.title}: ${f.reasons.map(humanizeReason).join("; ")}.` });
   }
@@ -115,12 +163,13 @@ export default async function MealResultsPage({ searchParams }: PageProps<"/cook
       const pm = mealById.get(mealId);
       notShown.push({
         text: `${names.join(" and ")} ${names.length === 1 ? "is" : "are"} saved for ${pm ? `${relativeDay(pm.day, today)}'s ${pm.title.toLowerCase()}` : "a planned meal"}.`,
-        action: { href: `/cook?reserved=1&minutes=${minutes}`, label: "Use it anyway" },
+        useAnyway: true,
       });
     }
   }
 
   const n = cards.length;
+  const moreTime = minutes < 45 ? 45 : Math.min(MAX_MINUTES, minutes + 15);
   const planDay = forDay ? { iso: forDay, label: formatDay(forDay, { weekday: "short" }) } : null;
 
   return (
@@ -137,13 +186,27 @@ export default async function MealResultsPage({ searchParams }: PageProps<"/cook
         subtitle={`${readyOnly ? "Ready food only." : "Frozen food included."} ${fits ? "Checked against your profile." : ""}`}
       />
 
+      {failed && (
+        <p role="alert" className="card-check text-[15px]">
+          I couldn&apos;t get new meal ideas right now. These are the ones from before. Try again in a moment.
+        </p>
+      )}
+
       <MealCards meals={cards} suggestionId={row.id} planDay={planDay} planAction={planMeal} />
 
       {n === 0 && (
         <div className="flex flex-col gap-2">
-          <Link href={`/cook?minutes=45${forDay ? `&for=${forDay}` : ""}`} className="btn">
-            Try with more time
-          </Link>
+          {minutes < MAX_MINUTES && (
+            <Rerun
+              request={row.request}
+              from={row.id}
+              minutes={moreTime}
+              allowReserved={!!allowReserved}
+              label={`Try with ${moreTime} minutes`}
+              className="btn w-full"
+              target="more_time"
+            />
+          )}
           <Link href="/add" className="btn">
             Add food
           </Link>
@@ -159,6 +222,17 @@ export default async function MealResultsPage({ searchParams }: PageProps<"/cook
             {notShown.map((x, i) => (
               <li key={i} className="flex flex-col items-start gap-1">
                 <span>- {x.text}</span>
+                {x.useAnyway && (
+                  <Rerun
+                    request={row.request}
+                    from={row.id}
+                    minutes={minutes}
+                    allowReserved
+                    label="Use it anyway >"
+                    className="inline-flex min-h-[36px] items-center gap-2 font-semibold underline underline-offset-2"
+                    target="use_anyway"
+                  />
+                )}
                 {x.action && (
                   <Link href={x.action.href} className="inline-flex min-h-[36px] items-center font-semibold underline underline-offset-2">
                     {x.action.label} &gt;
