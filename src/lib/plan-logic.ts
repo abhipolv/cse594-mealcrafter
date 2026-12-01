@@ -92,3 +92,11 @@ export function ruleBreaks(
   );
   return r.reasons.filter((x) => !x.endsWith(": not in your fridge"));
 }
+
+/**
+ * Food that is past its use-by date on `day`: shown as a warning when a meal
+ * is planned or moved to that day (10, 13). The user can still go ahead.
+ */
+export function lateFor(day: string, food: { name: string; useBy: string | null }[]): { name: string; useBy: string }[] {
+  return food.filter((f): f is { name: string; useBy: string } => !!f.useBy && f.useBy < day);
+}

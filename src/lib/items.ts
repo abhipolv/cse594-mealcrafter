@@ -289,3 +289,36 @@ export function groupFridge<T extends ItemLike>(items: T[], ctx: RuleContext): F
   s.reserved = sortByUseBy(s.reserved);
   return s;
 }
+
+// ---------- Countable amounts (partial reservations, 13 and 11) ----------
+
+const UNITS = new Set(
+  ("cup cups tbsp tsp tablespoon tablespoons teaspoon teaspoons g gram grams kg oz ounce ounces lb lbs pound pounds " +
+    "ml l liter liters litre litres can cans jar jars bottle bottles bag bags box boxes pack packs package packages " +
+    "carton cartons clove cloves slice slices pinch dash bunch bunches handful handfuls stick sticks loaf loaves " +
+    "head heads piece pieces portion portions serving servings half dozen")
+    .split(" "),
+);
+
+/**
+ * The count in a quantity like "x7", "7", "3x", "2 large" or "3 eggs", or
+ * null when it is an amount ("2 cups", "about 200 g") or missing. Only
+ * counted food is split between meals; everything else stays a whole item.
+ */
+export function countOf(quantity: string | null | undefined): number | null {
+  const q = (quantity ?? "").trim().toLowerCase();
+  const m = q.match(/^x\s*(\d{1,2})$/) ?? q.match(/^(\d{1,2})\s*x?$/) ?? q.match(/^(\d{1,2})\s+([a-z][a-z -]*)$/);
+  if (!m) return null;
+  if (m[2] && m[2].split(/[\s-]+/).some((w) => UNITS.has(w))) return null;
+  const n = Number(m[1]);
+  return n > 0 ? n : null;
+}
+
+/** How a counted item is shared with a recipe: the part to take and what stays, or null to take it whole. */
+export function splitCount(have: string | null, need: (string | null | undefined)[]): { take: number; rest: number } | null {
+  const h = countOf(have);
+  const n = need.map(countOf);
+  if (h === null || n.length === 0 || n.some((x) => x === null)) return null;
+  const take = (n as number[]).reduce((a, b) => a + b, 0);
+  return take < h ? { take, rest: h - take } : null;
+}

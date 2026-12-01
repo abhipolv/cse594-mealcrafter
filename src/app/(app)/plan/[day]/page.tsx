@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getWeekView } from "@/lib/data/plan";
 import { formatDay } from "@/lib/time";
 import { humanizeReason } from "@/lib/rules-text";
+import { lateFor } from "@/lib/plan-logic";
 import { ScreenView } from "@/components/screen-view";
 import { PageHeader } from "@/components/page-header";
 import { Icon } from "@/components/icons";
@@ -13,6 +14,7 @@ import { TrackLink } from "@/components/track-link";
 import { moveMeal } from "../actions";
 import { Sheet } from "../sheet";
 import { WeekList } from "../week-list";
+import { UseByNote } from "../use-by-note";
 
 export default async function DaySheetPage({ params }: PageProps<"/plan/[day]">) {
   const user = await requireUser();
@@ -29,6 +31,10 @@ export default async function DaySheetPage({ params }: PageProps<"/plan/[day]">)
     </>
   );
   const option = "card pressable flex flex-col gap-0.5 text-left";
+  const moveDays = days.filter((d) => d >= today && d !== day);
+  // Saved food past its use-by date on a day: warned about, still allowed.
+  const late = new Map(moveDays.map((d) => [d, lateFor(d, row.saved)]));
+  const lateFood = [...new Map([...late.values()].flat().map((f) => [f.name, f])).values()];
 
   return (
     <main className="flex flex-1 flex-col">
@@ -71,15 +77,20 @@ export default async function DaySheetPage({ params }: PageProps<"/plan/[day]">)
               </summary>
               <form action={moveMeal} className="mt-3 grid grid-cols-4 gap-2">
                 <input type="hidden" name="id" value={meal.id} />
-                {days
-                  .filter((d) => d >= today && d !== day)
-                  .map((d) => (
-                    <SubmitButton key={d} name="to" value={d} className="chip !px-0 text-[14px]" pending="...">
-                      {formatDay(d, { weekday: "short" })}
-                    </SubmitButton>
-                  ))}
+                {moveDays.map((d) => (
+                  <SubmitButton key={d} name="to" value={d} className={`chip !px-0 text-[14px] ${late.get(d)?.length ? "!border-dashed" : ""}`} pending="...">
+                    {formatDay(d, { weekday: "short" })}
+                    {late.get(d)?.length ? (
+                      <>
+                        <Icon name="alert" size={14} />
+                        <span className="sr-only">, past a use-by date</span>
+                      </>
+                    ) : null}
+                  </SubmitButton>
+                ))}
               </form>
               <p className="mt-2 text-[13px] text-ink-2">If that day has a dinner, the two swap.</p>
+              {lateFood.length > 0 && <UseByNote late={lateFood} today={today} />}
             </details>
             <TrackLink href={`/cook?for=${day}`} screen="13" target="swap" className={option}>
               <span className="text-[17px] font-semibold">Swap for something else</span>

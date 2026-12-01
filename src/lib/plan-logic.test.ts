@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mealForDay, moveTarget, ruleBreaks, thawNeeds, type PlanItem, type PlanMeal } from "./plan-logic";
+import { lateFor, mealForDay, moveTarget, ruleBreaks, thawNeeds, type PlanItem, type PlanMeal } from "./plan-logic";
 
 const at = new Date("2026-11-20T12:00:00Z");
 const meal = (id: string, day: string, title: string, status: PlanMeal["status"] = "planned"): PlanMeal => ({ id, day, title, status, createdAt: at });
@@ -64,5 +64,16 @@ describe("ruleBreaks", () => {
       "Spinach and feta pasta: spinach",
     ]);
     expect(ruleBreaks({ title: "Leftovers", recipe: null }, ["pork"], [], [])).toEqual([]);
+  });
+});
+
+describe("lateFor", () => {
+  const food = [
+    { name: "Spinach", useBy: "2026-11-26" },
+    { name: "Rice", useBy: null },
+  ];
+  it("lists food whose use-by date is before the chosen day", () => {
+    expect(lateFor("2026-11-27", food)).toEqual([{ name: "Spinach", useBy: "2026-11-26" }]);
+    expect(lateFor("2026-11-26", food)).toEqual([]); // the use-by day itself is fine
   });
 });

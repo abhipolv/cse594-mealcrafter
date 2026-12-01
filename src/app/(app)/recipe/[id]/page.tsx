@@ -6,7 +6,11 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { budgetLeft, loadRecipe, recheck } from "@/lib/data/recipes";
 import { dollars, fitsText, humanizeReason } from "@/lib/rules-text";
-import { addDays, formatDay, relativeDay, today as todayIso } from "@/lib/time";
+import { addDays, dayOf, formatDay, relativeDay, today as todayIso } from "@/lib/time";
+import { expiryOf } from "@/lib/items";
+import { lateFor } from "@/lib/plan-logic";
+import { PLAN_DAYS_AHEAD } from "@/lib/data/plan";
+import { UseByNote } from "../../plan/use-by-note";
 import { ScreenView } from "@/components/screen-view";
 import { PageHeader } from "@/components/page-header";
 import { TrackLink } from "@/components/track-link";
@@ -60,7 +64,13 @@ export default async function RecipePage({ params }: PageProps<"/recipe/[id]">) 
   };
   const extra = recipe.extraCostCents ?? 0;
   const servings = `${recipe.servings} ${recipe.servings === 1 ? "serving" : "servings"}`;
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const days = Array.from({ length: PLAN_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i));
+  // Fridge food the recipe uses, with its use-by date, to warn about days after it.
+  const food = check.items
+    .filter((i) => i.state !== "pantry")
+    .map((i) => ({ name: i.name, useBy: expiryOf({ ...i, addedDay: dayOf(i.addedAt) }).day }));
+  const lateDays = new Map(days.map((d) => [d, lateFor(d, food)]));
+  const anyLate = [...lateDays.values()].find((l) => l.length > 0);
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-5 pt-2">
@@ -180,11 +190,18 @@ export default async function RecipePage({ params }: PageProps<"/recipe/[id]">) 
           <form action={planMeal} className="mt-3 grid grid-cols-4 gap-2">
             <input type="hidden" name="ref" value={loaded.ref} />
             {days.map((d) => (
-              <SubmitButton key={d} name="day" value={d} className="chip !px-0 text-[14px]" pending="...">
+              <SubmitButton key={d} name="day" value={d} className={`chip !px-0 text-[14px] ${lateDays.get(d)?.length ? "!border-dashed" : ""}`} pending="...">
                 {d === today ? "Today" : relativeDay(d, today) === "tomorrow" ? "Tmrw" : formatDay(d, { weekday: "short" })}
+                {lateDays.get(d)?.length ? (
+                  <>
+                    <Icon name="alert" size={14} />
+                    <span className="sr-only">, past a use-by date</span>
+                  </>
+                ) : null}
               </SubmitButton>
             ))}
           </form>
+          {anyLate && <UseByNote late={[...new Map([...lateDays.values()].flat().map((f) => [f.name, f])).values()]} today={today} />}
         </details>
       )}
 
@@ -202,3 +219,4 @@ export default async function RecipePage({ params }: PageProps<"/recipe/[id]">) 
     </main>
   );
 }
+

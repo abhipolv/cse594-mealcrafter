@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAnswer, groupFridge, keptOutReason, reviewQuestion, sortForReview, expiryOf, type ItemLike, type RuleContext } from "./items";
+import { applyAnswer, countOf, splitCount, groupFridge, keptOutReason, reviewQuestion, sortForReview, expiryOf, type ItemLike, type RuleContext } from "./items";
 
 const sam: RuleContext = { tags: ["peanuts", "tree_nuts"], customWords: [], fridgeShared: true };
 
@@ -119,5 +119,25 @@ describe("use-by and fridge sections", () => {
     expect(g.ready.map((i) => i.name)).toEqual(["Cooked rice", "Eggs"]);
     expect(g.keptOut.map((k) => k.reason)).toEqual(["May have tree nuts", "What is in it is unknown"]);
     expect(g.toCheck).toHaveLength(1);
+  });
+});
+
+describe("countable amounts", () => {
+  it("reads counts but not measured amounts", () => {
+    expect(["x7", "7", "3x", "x 2", "2 large", "3 eggs"].map(countOf)).toEqual([7, 7, 3, 2, 2, 3]);
+    expect(["2 cups", "about 2 cups", "200 g", "1.5 lb", "half full", "", null, "0"].map(countOf)).toEqual([null, null, null, null, null, null, null, null]);
+  });
+
+  it("takes only what the recipe needs from counted food", () => {
+    expect(splitCount("x7", ["2"])).toEqual({ take: 2, rest: 5 });
+    expect(splitCount("x7", ["2", "1"])).toEqual({ take: 3, rest: 4 });
+  });
+
+  it("takes the whole item when it is all needed or not counted", () => {
+    expect(splitCount("x2", ["2"])).toBeNull();
+    expect(splitCount("x2", ["3"])).toBeNull();
+    expect(splitCount("about 2 cups", ["1 cup"])).toBeNull();
+    expect(splitCount("x7", ["1 cup"])).toBeNull();
+    expect(splitCount("x7", [undefined])).toBeNull();
   });
 });
