@@ -89,7 +89,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     reminders.push(
       <TrackLink key="scan" href="/add" screen="01" target="rescan_reminder" className="card pressable flex flex-col gap-1">
         <span className="text-[17px] font-semibold">{age === null ? "Show me your fridge" : `Your fridge list is ${age} days old`}</span>
-        <span className="text-[15px] text-ink-2">A 15-second video keeps your meal ideas accurate.</span>
+        <span className="text-[15px] text-ink-2">A quick photo keeps your meal ideas accurate.</span>
       </TrackLink>,
     );
   }
@@ -146,7 +146,15 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             {upcoming.map((r) => (
               <li key={r.day} className="grid grid-cols-[52px_1fr] text-[15px]">
                 <span className="font-semibold">{r.day === today ? "Today" : formatDay(r.day, { weekday: "short" })}</span>
-                <span>{r.meal!.title}</span>
+                <span>
+                  {r.meal!.title}
+                  {r.breaks.length > 0 && (
+                    <span className="chip-maize ml-2 !text-[12px]">
+                      <Icon name="alert" size={12} className="mr-1" />
+                      Breaks your rules now
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

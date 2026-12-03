@@ -18,7 +18,7 @@ export const RecognizedItemSchema = z.object({
   contents_known: z
     .boolean()
     .describe("True only if a readable label or the item itself settles what it contains"),
-  evidence_text: z.string().nullable().describe("Label or receipt text actually read, verbatim"),
+  evidence_text: z.string().nullable().describe("Label text actually read, verbatim"),
   image_index: z.number().int().describe("Index of the image the item is best seen in"),
   box: z
     .object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })
@@ -45,9 +45,9 @@ export type RecognizedItem = z.infer<typeof RecognizedItemSchema>;
 export type Recognition = z.infer<typeof RecognitionSchema>;
 
 export type RecognizeInput = {
-  /** JPEG images (video frames, photos or a receipt), already resized on the phone. */
+  /** JPEG photos of the fridge, already resized on the phone. */
   images: { data: Buffer; mediaType: "image/jpeg" | "image/png" }[];
-  source: "video" | "photo" | "receipt";
+  source: "photo";
   /** The user's rule tags, so the recognizer can flag items that may contain them. */
   ruleTags: string[];
 };

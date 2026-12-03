@@ -1,6 +1,7 @@
 "use client";
-// Chips for G02 and G03: pick any number, or "None" on purpose. Choosing None
-// clears the others and waits for Next instead of moving on (update 5, E2).
+// Chips for G02 and G03: pick any number, type your own next to them, or
+// "None" on purpose. Choosing None clears the others and waits for Next
+// instead of moving on (update 5, E2).
 import { useActionState, useState, type ReactNode } from "react";
 import type { SetupState } from "./actions";
 import { ChoiceChip } from "./setup-parts";
@@ -32,9 +33,9 @@ export function MultiChoice({
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [picked, setPicked] = useState<string[]>(selected);
-  const [otherOn, setOtherOn] = useState(other.length > 0);
+  const [otherText, setOtherText] = useState(other);
   const [isNone, setNone] = useState(none && selected.length === 0 && !other);
-  const answered = isNone || picked.length > 0 || otherOn;
+  const answered = isNone || picked.length > 0 || otherText.trim().length > 0;
   const hints = groups.flatMap((g) => g.options).filter((o) => o.hint && picked.includes(o.value));
 
   const toggle = (value: string, on: boolean) => {
@@ -54,29 +55,24 @@ export function MultiChoice({
                 {o.label}
               </ChoiceChip>
             ))}
-            {g === groups[groups.length - 1] && (
-              <ChoiceChip
-                name="otherOn"
-                value="on"
-                checked={otherOn}
-                onChange={(on) => {
-                  setNone(false);
-                  setOtherOn(on);
-                }}
-              >
-                Other
-              </ChoiceChip>
-            )}
           </div>
         </fieldset>
       ))}
-      {otherOn && (
-        <label className="fade-in flex flex-col gap-1">
-          <span className="text-[14px] font-semibold">What else? Separate with commas.</span>
-          <input name="other" defaultValue={other} className="field" placeholder="e.g. mango, mushrooms" maxLength={300} autoFocus />
-          <span className="text-[13px] text-ink-2">I leave out any meal that names these words.</span>
-        </label>
-      )}
+      <label className="flex flex-col gap-1">
+        <span className="text-[14px] font-semibold">Anything else? Type your own, separated by commas.</span>
+        <input
+          name="other"
+          value={otherText}
+          onChange={(e) => {
+            setOtherText(e.target.value);
+            if (e.target.value.trim()) setNone(false);
+          }}
+          className="field"
+          placeholder="e.g. mango, mushrooms"
+          maxLength={300}
+        />
+        <span className="text-[13px] text-ink-2">I leave out any meal that names these words.</span>
+      </label>
       {hints.length > 0 && (
         <ul className="note flex flex-col gap-1 !py-3 text-[14px]">
           {hints.map((h) => (
@@ -99,7 +95,7 @@ export function MultiChoice({
             setNone(on);
             if (on) {
               setPicked([]);
-              setOtherOn(false);
+              setOtherText("");
             }
           }}
         >

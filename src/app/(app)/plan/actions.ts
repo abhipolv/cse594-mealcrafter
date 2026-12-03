@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { logEvent } from "@/lib/events-server";
-import { changePlan, putMealOnDay, undoChange } from "@/lib/data/plan";
+import { changePlan, putMealOnDay, releaseReserved, undoChange } from "@/lib/data/plan";
 import { loadRecipe, recheck } from "@/lib/data/recipes";
 import { SKIP_REASONS } from "@/lib/plan-text";
 import { formatDay } from "@/lib/time";
@@ -101,11 +101,15 @@ export async function skipMeal(formData: FormData) {
 
 const ReplanInput = z.object({
   meal: Id,
-  option: z.enum(["move", "free", "keep"]),
+  option: z.enum(["move", "free", "keep", "later"]),
   to: z.union([z.literal(""), Day]),
 });
 
-/** 15: the user picks one option; nothing changes until then. */
+/**
+ * 15: the user picks one option; nothing changes until then. "Decide later"
+ * frees the saved food too, so it is not stuck out of Cook now and the
+ * use-soon reminder while the day stays skipped.
+ */
 export async function applyReplan(formData: FormData) {
   const user = await requireUser();
   const { meal: mealId, option, to } = ReplanInput.parse({
@@ -130,16 +134,13 @@ export async function applyReplan(formData: FormData) {
       await tx.update(schema.plannedMeals).set({ day: to, status: "planned", skipReason: null }).where(eq(schema.plannedMeals.id, mealId));
       return labels;
     }
-    // "free" and "keep" both release the saved food; "free" sends the user to cook with it.
-    await tx
-      .update(schema.items)
-      .set({ status: "ready", reservedForMealId: null })
-      .where(and(eq(schema.items.userId, user.id), eq(schema.items.reservedForMealId, mealId), eq(schema.items.status, "reserved")));
+    // "free", "keep" and "later" all release the saved food; "free" sends the user to cook with it.
+    await releaseReserved(tx, user.id, [mealId]);
     return { [meal.day]: option === "free" ? "Skipped, food freed" : "Skipped" };
   });
   await logEvent(user.id, "plan_change", "15", { kind: "replan", option, day: meal.day, to: to || null, changeId });
   refresh();
-  redirect(option === "free" ? "/cook" : `/plan/updated?change=${changeId}`);
+  redirect(option === "free" ? "/cook" : option === "later" ? "/plan" : `/plan/updated?change=${changeId}`);
 }
 
 /** 16 Undo. */

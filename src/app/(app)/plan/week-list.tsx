@@ -17,7 +17,7 @@ export function WeekList({
 }) {
   return (
     <ol className="flex flex-col gap-2.5">
-      {rows.map(({ day, meal, saved, thaw }) => {
+      {rows.map(({ day, meal, saved, thaw, breaks }) => {
         const past = day < today;
         const isToday = day === today;
         const changed = labels?.[day];
@@ -39,9 +39,15 @@ export function WeekList({
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className={`text-[16px] leading-snug ${muted || !meal ? "text-ink-2" : ""} ${meal?.status === "skipped" ? "line-through" : ""}`}>{title}</span>
-              {(meal?.status === "cooked" || meal?.status === "skipped" || saved.length > 0 || thaw.length > 0 || changed) && (
+              {(meal?.status === "cooked" || meal?.status === "skipped" || saved.length > 0 || thaw.length > 0 || breaks.length > 0 || changed) && (
                 <span className="flex flex-wrap gap-1.5">
                   {changed && <span className="rounded-full bg-ink px-2.5 py-0.5 text-[12px] font-semibold text-paper">{changed}</span>}
+                  {breaks.length > 0 && (
+                    <span className="chip-maize">
+                      <Icon name="alert" size={13} className="mr-1" />
+                      Breaks your rules now
+                    </span>
+                  )}
                   {meal?.status === "cooked" && <span className={tag}>Cooked</span>}
                   {meal?.status === "skipped" && <span className={tag}>{meal.skipReason ? `Skipped: ${meal.skipReason.toLowerCase()}` : "Skipped"}</span>}
                   {saved.map((s) => (

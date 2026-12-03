@@ -3,8 +3,8 @@ import { useActionState, useState } from "react";
 import { findMeals, type CookState } from "./actions";
 import { track } from "@/lib/events";
 import { Icon } from "@/components/icons";
-
-const TIMES = [15, 20, 30, 45] as const;
+import { MealsProgress, Spinner } from "./finding-meals";
+import { MAX_MINUTES, MIN_MINUTES, PRESET_MINUTES } from "./minutes";
 
 export function CookForm({
   minutes,
@@ -19,12 +19,15 @@ export function CookForm({
 }) {
   const [state, action, pending] = useActionState<CookState, FormData>(findMeals, {});
   const [readyOnly, setReadyOnly] = useState(true);
+  const isPreset = (PRESET_MINUTES as readonly number[]).includes(minutes);
+  const [preset, setPreset] = useState<number | null>(isPreset ? minutes : null);
+  const [custom, setCustom] = useState(isPreset ? "" : String(minutes));
   return (
     <form
       action={action}
       onSubmit={(e) => {
         const fd = new FormData(e.currentTarget);
-        track("tap", "08", { target: "show_meals", minutes: Number(fd.get("minutes")), readyOnly, forDay: forDay || null });
+        track("tap", "08", { target: "show_meals", minutes: Number(fd.get("customMinutes") || fd.get("minutes")), custom: !!custom, readyOnly, forDay: forDay || null });
       }}
       className="flex flex-col gap-4"
     >
@@ -33,13 +36,42 @@ export function CookForm({
       <fieldset className="flex flex-col gap-2.5">
         <legend className="mb-2.5 text-[16px] font-semibold">How much time do you have?</legend>
         <div className="grid grid-cols-4 gap-2">
-          {TIMES.map((m) => (
+          {PRESET_MINUTES.map((m) => (
             <label key={m} className="chip cursor-pointer !px-0">
-              <input type="radio" name="minutes" value={m} defaultChecked={m === minutes} className="sr-only" />
+              <input
+                type="radio"
+                name="minutes"
+                value={m}
+                checked={preset === m}
+                onChange={() => {
+                  setPreset(m);
+                  setCustom("");
+                }}
+                className="sr-only"
+              />
               {m} min
             </label>
           ))}
         </div>
+        <label className="flex items-center gap-2 text-[15px]">
+          <span className="text-ink-2">Or type your own:</span>
+          <input
+            name="customMinutes"
+            type="number"
+            inputMode="numeric"
+            min={MIN_MINUTES}
+            max={MAX_MINUTES}
+            value={custom}
+            onChange={(e) => {
+              setCustom(e.target.value);
+              if (e.target.value) setPreset(null);
+            }}
+            placeholder="e.g. 60"
+            aria-label="Minutes you have"
+            className="field !min-h-[44px] w-24 text-center"
+          />
+          <span>min</span>
+        </label>
       </fieldset>
 
       <label className="card flex cursor-pointer items-center gap-3">
@@ -71,10 +103,17 @@ export function CookForm({
           {state.error}
         </p>
       )}
-      <button type="submit" className="btn-primary" disabled={pending}>
-        {pending ? "Finding meals..." : "Show meals"}
+      <button type="submit" className="btn-primary" disabled={pending || (preset === null && !custom)}>
+        {pending ? (
+          <>
+            <Spinner />
+            Finding meals...
+          </>
+        ) : (
+          "Show meals"
+        )}
       </button>
-      {pending && <p className="text-center text-[14px] text-ink-2">Checking every idea against your profile.</p>}
+      {pending && <MealsProgress />}
     </form>
   );
 }

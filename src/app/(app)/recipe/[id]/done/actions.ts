@@ -9,6 +9,8 @@ import { loadRecipe, recheck } from "@/lib/data/recipes";
 import { logEvent } from "@/lib/events-server";
 import { matchTags } from "@/lib/rules/filter";
 import { RULE_TAGS, type RuleTag } from "@/lib/rules/taxonomy";
+import { splitCount } from "@/lib/items";
+import { releaseReserved } from "@/lib/data/plan";
 
 const Choice = z.enum(["used", "some", "none"]);
 
@@ -39,10 +41,18 @@ export async function cookMeal(formData: FormData) {
         .where(and(eq(schema.items.userId, user.id), inArray(schema.items.id, ids)))
     : [];
   const choices = new Map(items.map((i) => [i.id, Choice.catch("none").parse(formData.get(`use_${i.id}`))]));
-  const used = items.filter((i) => choices.get(i.id) === "used");
+  // "Used up" on counted food takes away only what the recipe used (eggs x7, recipe 2 -> x5).
+  const partly = new Map(
+    items.flatMap((i) => {
+      const split = choices.get(i.id) === "used" ? splitCount(i.quantity, (recipe?.ingredients ?? []).filter((g) => g.itemId === i.id).map((g) => g.quantity)) : null;
+      return split ? [[i.id, split.rest] as const] : [];
+    }),
+  );
+  const used = items.filter((i) => choices.get(i.id) === "used" && !partly.has(i.id));
   const touched = items.filter((i) => choices.get(i.id) !== "none");
   const edited = items.some((i) => choices.get(i.id) === "none") || !asSuggested;
-  // Planned meals that lose food they were saved for (update 7: revise that meal).
+  // Planned meals that lose food they were saved for (update 7: revise that meal). Food that
+  // is only partly used is still there for them, so it does not ask for a new plan.
   const affected = [
     ...new Set(used.map((i) => i.reservedForMealId).filter((m): m is string => !!m && m !== loaded.plannedMeal?.id)),
   ];
@@ -54,13 +64,18 @@ export async function cookMeal(formData: FormData) {
         .set({ status: "used", reservedForMealId: null, updatedAt: new Date() })
         .where(inArray(schema.items.id, used.map((i) => i.id)));
     }
+    for (const [id, rest] of partly) {
+      await tx.update(schema.items).set({ quantity: `x${rest}`, updatedAt: new Date() }).where(eq(schema.items.id, id));
+    }
     if (recipe && addLeftovers && recipe.leftovers) {
       // The leftover holds whatever went into the meal, so it carries their rule tags.
       const tags = new Set<RuleTag>(touched.flatMap((i) => i.mayContain));
       for (const g of recipe.ingredients) matchTags(g.name, RULE_TAGS).forEach((t) => tags.add(t));
+      const name = `${recipe.title} (leftover)`.slice(0, 80);
+      matchTags(name, RULE_TAGS).forEach((t) => tags.add(t));
       await tx.insert(schema.items).values({
         userId: user.id,
-        name: `${recipe.title} (leftover)`.slice(0, 80),
+        name,
         quantity: recipe.leftovers,
         state: "leftover",
         status: "ready",
@@ -82,10 +97,7 @@ export async function cookMeal(formData: FormData) {
     if (loaded.plannedMeal) {
       await tx.update(schema.plannedMeals).set({ status: "cooked" }).where(eq(schema.plannedMeals.id, loaded.plannedMeal.id));
       // Food saved for this meal and not used stays in the fridge as ready.
-      await tx
-        .update(schema.items)
-        .set({ status: "ready", reservedForMealId: null })
-        .where(and(eq(schema.items.reservedForMealId, loaded.plannedMeal.id), eq(schema.items.status, "reserved")));
+      await releaseReserved(tx, user.id, [loaded.plannedMeal.id]);
     }
   });
 
@@ -96,7 +108,8 @@ export async function cookMeal(formData: FormData) {
     edited,
     changes: note || null,
     used: used.length,
-    partly: touched.length - used.length,
+    usedCount: partly.size,
+    partly: touched.length - used.length - partly.size,
     skipped: items.length - touched.length,
     leftovers: addLeftovers,
     affectedMeals: affected.length,

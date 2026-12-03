@@ -11,7 +11,7 @@ export type SetupState = { error?: string };
 
 const fromProfile = (fd: FormData) => fd.get("from") === "profile";
 
-/** "+ Other" text: comma or line separated words, kept short and plain. */
+/** Rules typed next to the chips: comma or line separated words, kept short and plain. */
 function words(text: FormDataEntryValue | null): string[] {
   return [
     ...new Set(
@@ -28,7 +28,7 @@ export async function saveAllergies(_prev: SetupState, fd: FormData): Promise<Se
   const user = await requireUser();
   const tags = z.array(z.enum(ALLERGY_TAGS)).catch([]).parse(fd.getAll("choice"));
   const none = fd.get("none") === "on";
-  const other = fd.get("otherOn") === "on" ? words(fd.get("other")) : [];
+  const other = words(fd.get("other"));
   if (!none && tags.length === 0 && other.length === 0) return { error: "Pick any that apply, or choose None." };
   const profile = await getProfile(user.id);
   const keep = (profile?.rules ?? []).filter((r) => r.kind !== "allergy");
@@ -50,7 +50,7 @@ export async function saveRules(_prev: SetupState, fd: FormData): Promise<SetupS
   const user = await requireUser();
   const presets = z.array(z.enum(PRESET_KEYS)).catch([]).parse(fd.getAll("choice"));
   const none = fd.get("none") === "on";
-  const other = fd.get("otherOn") === "on" ? words(fd.get("other")) : [];
+  const other = words(fd.get("other"));
   if (!none && presets.length === 0 && other.length === 0) return { error: "Pick any that apply, or choose None apply." };
   const profile = await getProfile(user.id);
   const allergies = (profile?.rules ?? []).filter((r) => r.kind === "allergy");

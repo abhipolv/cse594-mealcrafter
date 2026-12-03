@@ -1,11 +1,10 @@
 // G03 Rules you follow. Figma 96:1029. Track A. Update 5: one merged list of
-// religious, cultural and ethical rules, a clear reminder of the rules people
-// often forget, and "None apply" that waits for Next (E2).
+// religious, cultural and ethical rules and "None apply" that waits for Next
+// (E2). The "often forgotten" reminder was removed after team testing.
 import { requireUser } from "@/lib/auth/session";
 import { getProfile } from "@/lib/data/profile";
 import { RULE_PRESETS, type RulePreset } from "@/lib/rules/taxonomy";
 import { ScreenView } from "@/components/screen-view";
-import { Icon } from "@/components/icons";
 import { MultiChoice } from "../multi-choice";
 import { SetupHeader } from "../setup-parts";
 import { saveRules } from "../actions";
@@ -26,12 +25,6 @@ export default async function RulesPage({ searchParams }: PageProps<"/setup/rule
     <main className="flex flex-1 flex-col gap-4 px-5 pt-2">
       <ScreenView code="G03" />
       <SetupHeader step={2} title="Rules you follow" back="/setup/never-eat" fromProfile={fromProfile} />
-      <p className="card-check flex items-start gap-3 !py-3.5 text-[15px] leading-snug">
-        <Icon name="alert" size={20} className="mt-px shrink-0" />
-        <span>
-          <b>Often forgotten:</b> no pork, no gelatin, no alcohol in cooking. Gelatin hides in sweets and alcohol in sauces.
-        </span>
-      </p>
       <MultiChoice
         action={saveRules}
         groups={[{ label: "Religious, cultural or ethical", options: ORDER.map((p) => ({ value: p, label: RULE_PRESETS[p].label, hint: hint(p) })) }]}

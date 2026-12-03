@@ -7,6 +7,7 @@ import { formatDay } from "@/lib/time";
 import { ScreenView } from "@/components/screen-view";
 import { PageHeader } from "@/components/page-header";
 import { CookForm } from "./cook-form";
+import { minutesFrom, PRESET_MINUTES } from "./minutes";
 
 const PERIOD = { meal: "a meal", week: "a week", two_weeks: "every 2 weeks" } as const;
 
@@ -17,8 +18,7 @@ export default async function CookPage({ searchParams }: PageProps<"/cook">) {
   const allowReserved = sp.reserved === "1";
   const profile = await getProfile(user.id);
   const ctx = ruleContext(profile);
-  const asked = Number(sp.minutes);
-  const minutes = [15, 20, 30, 45].includes(asked) ? asked : ([15, 20, 30, 45].find((m) => m >= (profile?.usualCookMinutes ?? 20)) ?? 45);
+  const minutes = minutesFrom(sp.minutes) ?? PRESET_MINUTES.find((m) => m >= (profile?.usualCookMinutes ?? 20)) ?? 45;
 
   const rules = rulesList(ctx.tags, ctx.customWords);
   const budget = profile?.budgetCents && profile.budgetPeriod ? `Budget: ${dollars(profile.budgetCents)} ${PERIOD[profile.budgetPeriod]}.` : "";

@@ -49,17 +49,18 @@ function fallbackParams(model: string) {
 export class AiRefusalError extends Error {}
 
 const RECOGNIZER_SYSTEM = `You are the food recognizer in MealCrafter, a meal planning app for students.
-You receive images of one person's refrigerator (video frames or photos) or a grocery receipt.
+You receive photos of one person's refrigerator.
 List the food items you can see. Your list will be shown to the user, who checks uncertain items before they are used in meals.
 
 Rules:
 - Precision matters more than completeness. An item listed that is not really there causes a failed meal. If you cannot tell what something is, put it in "unclear" instead of guessing a name.
-- The same item often appears in several frames. List it once, using the image where it is clearest.
+- The same item often appears in several photos. List it once, using the image where it is clearest.
 - Set confidence to "high" only when the item is plainly identifiable. Use "cant_see" for wrapped, opaque or hidden food.
-- may_contain: list every rule tag the item could plausibly contain, judged from what it is (pesto -> tree_nuts, granola -> tree_nuts, sausage -> pork). Be cautious.
-- contents_known is true only when a label is readable or the food is a single plain ingredient (eggs, a bell pepper).
-- evidence_text: copy label or receipt text exactly as printed. Never invent text.
-- check_reason: set it when the user should confirm something (low confidence, unknown contents that could matter for the user's rules, unclear ownership in a shared fridge). Keep it to one short line.
+- may_contain: list the rule tags the item could reasonably contain as it is normally made or sold (pesto -> tree_nuts, granola -> tree_nuts, sausage -> pork, gummy candy -> gelatin). Leave out tags that the food essentially never contains (ketchup has no peanuts, pork, gelatin or alcohol; plain rice has no milk).
+- contents_known is true when a label is readable, when the food is a single plain ingredient (eggs, a bell pepper), or when the food as normally made could not contain any of the user's rule tags (ketchup or mustard for someone avoiding peanuts, pork, gelatin and alcohol). It is false only when the item could reasonably go either way for one of the user's rules (pesto and tree nuts, a sauce that may have wine, an unlabeled leftover).
+- Every question costs the user a tap. Do not ask about things with an obvious answer.
+- evidence_text: copy label text exactly as printed. Never invent text.
+- check_reason: set it only when the user should confirm something that could reasonably go either way: low confidence in what the item is, contents that could plausibly break one of the user's rules, or unclear ownership in a shared fridge. Keep it to one short line. Otherwise null.
 - Do not describe medication, supplements, or other private non-food items. Count them in skipped_private and nothing else.
 - Never say whether food is safe to eat or spoiled.`;
 
@@ -78,7 +79,7 @@ export async function liveRecognize(input: RecognizeInput): Promise<ProviderResu
   });
   content.push({
     type: "text",
-    text: `Source: ${input.source}. ${describeRules(input.ruleTags)} List the items.`,
+    text: `${describeRules(input.ruleTags)} List the items.`,
   });
 
   const response = await client.beta.messages.parse({

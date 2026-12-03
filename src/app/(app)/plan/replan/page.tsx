@@ -3,7 +3,6 @@
 // offers how to revise the meal that needed it. Nothing changes until the
 // user picks an option. No AI here: the options come from the plan and the
 // use-by dates; new meal ideas go through suggestMeals() on 08/09.
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { requireUser } from "@/lib/auth/session";
@@ -120,11 +119,11 @@ export default async function ReplanPage({ searchParams }: PageProps<"/plan/repl
             {soonest?.useByDay ? `; use the ${soonest.name.toLowerCase()} by ${relativeDay(soonest.useByDay, today)}` : ""}.
           </span>
         </SubmitButton>
+        <p className="text-[14px] text-ink-2">Nothing changes until you pick one. Deciding later puts the food back on your fridge list for now.</p>
+        <SubmitButton name="option" value="later" className="btn w-full" pending="Saving...">
+          Decide later
+        </SubmitButton>
       </form>
-      <p className="text-[14px] text-ink-2">Nothing changes until you pick one.</p>
-      <Link href="/plan" className="btn">
-        Decide later
-      </Link>
     </main>
   );
 }

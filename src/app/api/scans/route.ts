@@ -1,4 +1,4 @@
-// Receives the frames from G09 (already resized on the phone), stores them,
+// Receives the photos from G09 (already resized on the phone), stores them,
 // runs the food recognizer on the server (rule 7) and saves the items.
 // Returns { scanId } for G10, or { error } with a message to show.
 import { eq } from "drizzle-orm";
@@ -12,14 +12,14 @@ import { saveScanItems } from "@/lib/data/scans";
 import { itemsFromRecognition } from "@/lib/scan";
 import { logEvent } from "@/lib/events-server";
 
-export const maxDuration = 120; // a live recognizer call on 12 frames can take a while
+export const maxDuration = 120; // a live recognizer call on 3 photos can take a while
 
-const MAX_FRAMES = 12;
+const MAX_FRAMES = 3;
 const MAX_BYTES = 1_500_000; // per frame
 const MAX_TOTAL = 4_000_000; // stays under the hosting limit for one request
 
 const Meta = z.object({
-  source: z.enum(["video", "photo", "receipt"]),
+  source: z.literal("photo"),
   dims: z.array(z.object({ w: z.number().int().positive().max(4096), h: z.number().int().positive().max(4096) })).max(MAX_FRAMES),
 });
 
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const profile = await getProfile(userId);
   const { source } = meta.data;
   // A shared fridge needs the roommates' agreement before photos of it are analyzed (G08).
-  if (source !== "receipt" && profile?.fridgeShared && !profile.fridgeConsentAt) {
+  if (profile?.fridgeShared && !profile.fridgeConsentAt) {
     return fail(403, "Confirm your roommates agreed first.");
   }
 
@@ -54,14 +54,14 @@ export async function POST(request: Request) {
     const buffers = await Promise.all(frames.map(async (f) => Buffer.from(await f.arrayBuffer())));
     const mediaIds: string[] = [];
     for (const [i, data] of buffers.entries()) {
-      const storagePath = await putImage(userId, scan.id, `${source === "video" ? "frame" : source}-${i}`, data);
+      const storagePath = await putImage(userId, scan.id, `photo-${i}`, data);
       const [m] = await db
         .insert(schema.media)
         .values({
           userId,
           scanId: scan.id,
           storagePath,
-          kind: source === "video" ? "frame" : source,
+          kind: "photo",
           width: meta.data.dims[i].w,
           height: meta.data.dims[i].h,
         })

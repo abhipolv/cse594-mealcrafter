@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAnswer, groupFridge, reviewQuestion, sortForReview, expiryOf, type ItemLike, type RuleContext } from "./items";
+import { applyAnswer, countOf, splitCount, groupFridge, keptOutReason, reviewQuestion, sortForReview, expiryOf, type ItemLike, type RuleContext } from "./items";
 
 const sam: RuleContext = { tags: ["peanuts", "tree_nuts"], customWords: [], fridgeShared: true };
 
@@ -54,8 +54,27 @@ describe("reviewQuestion", () => {
 describe("applyAnswer", () => {
   const q = reviewQuestion(pesto, sam);
 
-  it("clears only the asked tag on 'No tree nuts'", () => {
-    expect(applyAnswer(pesto, sam, q, "none")).toEqual({ status: "ready", contentsKnown: true, mayContain: [] });
+  it("clears only the asked tag on 'No tree nuts', and records it", () => {
+    expect(applyAnswer(pesto, sam, q, "none")).toEqual({
+      status: "ready",
+      contentsKnown: true,
+      mayContain: [],
+      evidence: { clearedTags: ["tree_nuts"] },
+    });
+  });
+
+  it("moves a confirmed item whose name has a rule keyword to ready to cook", () => {
+    // Bug from team testing: "Basil pesto" stayed kept out after "No tree nuts".
+    const confirmed = { ...pesto, ...applyAnswer(pesto, sam, q, "none") };
+    expect(keptOutReason(confirmed, sam)).toBeNull();
+    expect(groupFridge([confirmed], sam).ready.map((i) => i.name)).toEqual(["Basil pesto"]);
+    // Without the recorded answer, the name alone still keeps it out.
+    expect(keptOutReason({ ...confirmed, evidence: {} }, sam)).toMatch(/tree nuts/);
+  });
+
+  it("forgets the answer when 'Has' is chosen after it", () => {
+    const confirmed = { ...pesto, ...applyAnswer(pesto, sam, q, "none") };
+    expect(applyAnswer(confirmed, sam, q, "has").evidence).toEqual({});
   });
 
   it("keeps the item out of meals on 'Has' and 'Not sure'", () => {
@@ -100,5 +119,25 @@ describe("use-by and fridge sections", () => {
     expect(g.ready.map((i) => i.name)).toEqual(["Cooked rice", "Eggs"]);
     expect(g.keptOut.map((k) => k.reason)).toEqual(["May have tree nuts", "What is in it is unknown"]);
     expect(g.toCheck).toHaveLength(1);
+  });
+});
+
+describe("countable amounts", () => {
+  it("reads counts but not measured amounts", () => {
+    expect(["x7", "7", "3x", "x 2", "2 large", "3 eggs"].map(countOf)).toEqual([7, 7, 3, 2, 2, 3]);
+    expect(["2 cups", "about 2 cups", "200 g", "1.5 lb", "half full", "", null, "0"].map(countOf)).toEqual([null, null, null, null, null, null, null, null]);
+  });
+
+  it("takes only what the recipe needs from counted food", () => {
+    expect(splitCount("x7", ["2"])).toEqual({ take: 2, rest: 5 });
+    expect(splitCount("x7", ["2", "1"])).toEqual({ take: 3, rest: 4 });
+  });
+
+  it("takes the whole item when it is all needed or not counted", () => {
+    expect(splitCount("x2", ["2"])).toBeNull();
+    expect(splitCount("x2", ["3"])).toBeNull();
+    expect(splitCount("about 2 cups", ["1 cup"])).toBeNull();
+    expect(splitCount("x7", ["1 cup"])).toBeNull();
+    expect(splitCount("x7", [undefined])).toBeNull();
   });
 });

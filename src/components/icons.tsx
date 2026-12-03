@@ -11,9 +11,7 @@ export type IconName =
   | "chevron-right"
   | "plus"
   | "minus"
-  | "video"
   | "camera"
-  | "receipt"
   | "pencil"
   | "check"
   | "x"
@@ -56,22 +54,10 @@ const PATHS: Record<IconName, React.ReactNode> = {
   "chevron-right": <path d="m9.5 6 6 6-6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
-  video: (
-    <>
-      <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
-      <path d="m15.5 10.5 5-3v9l-5-3" />
-    </>
-  ),
   camera: (
     <>
       <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.75L9.75 4h4.5l1.5 2h1.75A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" />
       <circle cx="12" cy="12.5" r="3.5" />
-    </>
-  ),
-  receipt: (
-    <>
-      <path d="M6 3.5h12v17l-2-1.25-2 1.25-2-1.25-2 1.25-2-1.25-2 1.25z" />
-      <path d="M9 8.5h6M9 12h6M9 15.5h3.5" />
     </>
   ),
   pencil: (

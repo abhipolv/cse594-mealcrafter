@@ -9,6 +9,10 @@
 //      labels as contents_known; answering a review card should set it too.
 //   4. an ingredient or the item it comes from names a word the user typed
 //      under "+ Other" in setup (custom rules, matched as whole words).
+// One exception to 1: when the user answered a review card for an item ("No
+// tree nuts" on "Basil pesto"), the tag is recorded in evidence.clearedTags,
+// and the keywords in that item's own name ("pesto") no longer count for that
+// tag. Any other keyword in the ingredient name still removes the meal.
 // This is what lets us claim N1 (zero rule violations) even when a model is wrong.
 import { RULE_KEYWORDS, RULE_LABELS, type RuleTag } from "./taxonomy";
 
@@ -20,6 +24,8 @@ export type FilterItem = {
   status: string;
   mayContain: RuleTag[];
   contentsKnown: boolean;
+  /** Rule tags the user said this item does not have, on a review card. */
+  evidence?: { clearedTags?: RuleTag[] };
 };
 
 export type FilterResult = { allowed: boolean; reasons: string[] };
@@ -42,6 +48,29 @@ export function matchTags(text: string, tags: readonly RuleTag[]): RuleTag[] {
   );
 }
 
+function keywordsIn(text: string, tag: RuleTag): string[] {
+  const hay = normalize(text);
+  return RULE_KEYWORDS[tag].filter((kw) => hay.includes(normalize(kw)));
+}
+
+/** True when the user cleared `tag` for this item and it was not flagged again since. */
+export function userCleared(item: Pick<FilterItem, "mayContain" | "contentsKnown" | "evidence">, tag: RuleTag): boolean {
+  return item.contentsKnown && !item.mayContain.includes(tag) && (item.evidence?.clearedTags ?? []).includes(tag);
+}
+
+/**
+ * Tags from `tags` that `text` names, leaving out the keywords of `item`'s own
+ * name for tags the user cleared on that item.
+ */
+export function matchTagsExcept(text: string, tags: readonly RuleTag[], item?: Pick<FilterItem, "name" | "mayContain" | "contentsKnown" | "evidence">): RuleTag[] {
+  return tags.filter((tag) => {
+    const found = keywordsIn(text, tag);
+    if (!item || !userCleared(item, tag)) return found.length > 0;
+    const own = new Set(keywordsIn(item.name, tag));
+    return found.some((kw) => !own.has(kw));
+  });
+}
+
 const STATUS_REASON: Record<string, string> = {
   needs_check: "not checked yet",
   reserved: "saved for a planned meal",
@@ -61,7 +90,8 @@ export function checkMeal(
   const hasRules = userTags.length > 0 || customWords.length > 0;
 
   for (const ing of ingredients) {
-    for (const tag of matchTags(ing.name, userTags)) {
+    const linked = ing.itemId ? inventory.get(ing.itemId) : undefined;
+    for (const tag of matchTagsExcept(ing.name, userTags, linked)) {
       reasons.push(`${ing.name}: ${RULE_LABELS[tag].toLowerCase()}`);
     }
     for (const word of matchWords(ing.name, customWords)) {
@@ -78,7 +108,7 @@ export function checkMeal(
       reasons.push(`${item.name}: ${STATUS_REASON[item.status] ?? "not available"}`);
       continue;
     }
-    for (const tag of matchTags(item.name, userTags)) {
+    for (const tag of matchTagsExcept(item.name, userTags, item)) {
       reasons.push(`${item.name}: ${RULE_LABELS[tag].toLowerCase()}`);
     }
     for (const word of matchWords(item.name, customWords)) {

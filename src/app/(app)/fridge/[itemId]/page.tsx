@@ -18,6 +18,7 @@ import { sourceLine } from "@/components/evidence-box";
 import { ConfidenceChip } from "@/components/confidence-chip";
 import { Icon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
+import { ZoomPhoto } from "@/components/zoom-photo";
 import { changeItem, setOpened } from "../actions";
 import { EditForm } from "./edit-form";
 
@@ -81,21 +82,23 @@ export default async function ItemDetailPage({ params }: PageProps<"/fridge/[ite
       </div>
 
       {item.media && (
-        <div className="relative h-[220px] w-full overflow-hidden rounded-xl bg-line">
-          <Image
-            src={`/api/media/${item.media.id}`}
-            alt={`Photo where ${item.name} was seen`}
-            fill
-            unoptimized
-            sizes="390px"
-            className="object-cover"
-            style={
-              item.evidence.box
-                ? { objectPosition: `${(item.evidence.box.x + item.evidence.box.w / 2) * 100}% ${(item.evidence.box.y + item.evidence.box.h / 2) * 100}%` }
-                : undefined
-            }
-          />
-        </div>
+        <ZoomPhoto mediaId={item.media.id} width={item.media.width} height={item.media.height} box={item.evidence.box} name={item.name} className="block w-full">
+          <div className="relative h-[220px] w-full overflow-hidden rounded-xl bg-line">
+            <Image
+              src={`/api/media/${item.media.id}`}
+              alt={`Photo where ${item.name} was seen`}
+              fill
+              unoptimized
+              sizes="390px"
+              className="object-cover"
+              style={
+                item.evidence.box
+                  ? { objectPosition: `${(item.evidence.box.x + item.evidence.box.w / 2) * 100}% ${(item.evidence.box.y + item.evidence.box.h / 2) * 100}%` }
+                  : undefined
+              }
+            />
+          </div>
+        </ZoomPhoto>
       )}
 
       {q && (
@@ -104,6 +107,13 @@ export default async function ItemDetailPage({ params }: PageProps<"/fridge/[ite
           <span className="text-[14px] text-ink-2">Kept out of your meals until you answer.</span>
           <span className="font-semibold">Answer now &gt;</span>
         </Link>
+      )}
+
+      {item.status === "unclear" && (
+        <p className="card-check flex flex-col gap-1">
+          <span className="text-[16px] font-semibold">Know what it is?</span>
+          <span className="text-[14px] text-ink-2">Tap Edit below and give it a name. Then I can add it to your meals.</span>
+        </p>
       )}
 
       <section className="card flex flex-col gap-2" aria-labelledby="source">

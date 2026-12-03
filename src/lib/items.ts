@@ -1,7 +1,8 @@
 // Pure item logic shared by the fridge (G12, G13), review cards (G11) and
 // scan results (G10). No database access, so it can be unit-tested.
 import { RULE_LABELS, RULE_TAGS, type RuleTag } from "@/lib/rules/taxonomy";
-import { matchTags } from "@/lib/rules/filter";
+import { matchTags, matchTagsExcept } from "@/lib/rules/filter";
+import type { Evidence } from "@/lib/db/schema";
 import { isPlainFood, storageAdvice, type StorageAdvice } from "@/lib/foodkeeper";
 import { daysBetween } from "@/lib/time";
 
@@ -22,6 +23,8 @@ export type ItemLike = {
   useBy: string | null;
   openedAt: string | null;
   addedDay: string;
+  /** Holds the tags the user cleared on a review card (clearedTags). */
+  evidence?: Evidence;
 };
 
 export type RuleContext = {
@@ -57,14 +60,14 @@ function hasRules(ctx: RuleContext) {
   return ctx.tags.length > 0 || ctx.customWords.length > 0;
 }
 
-/** Rule tags of the user's that this item may contain. */
-export function ruleHits(item: Pick<ItemLike, "name" | "mayContain">, ctx: RuleContext): RuleTag[] {
-  const hits = new Set<RuleTag>([...item.mayContain.filter((t) => ctx.tags.includes(t)), ...matchTags(item.name, ctx.tags)]);
+/** Rule tags of the user's that this item may contain. A name keyword the user already answered "No" to does not count. */
+export function ruleHits(item: Pick<ItemLike, "name" | "mayContain" | "contentsKnown" | "evidence">, ctx: RuleContext): RuleTag[] {
+  const hits = new Set<RuleTag>([...item.mayContain.filter((t) => ctx.tags.includes(t)), ...matchTagsExcept(item.name, ctx.tags, item)]);
   return ctx.tags.filter((t) => hits.has(t));
 }
 
 /** Why a ready item still cannot go into meals, or null when it can. Mirrors the rule filter. */
-export function keptOutReason(item: Pick<ItemLike, "name" | "mayContain" | "contentsKnown">, ctx: RuleContext): string | null {
+export function keptOutReason(item: Pick<ItemLike, "name" | "mayContain" | "contentsKnown" | "evidence">, ctx: RuleContext): string | null {
   const hits = ruleHits(item, ctx);
   if (hits.length) return `May have ${listLabels(hits)}`;
   const words = ctx.customWords.filter((w) => item.name.toLowerCase().includes(w.toLowerCase()));
@@ -168,7 +171,15 @@ export function sortForReview<T extends ItemLike>(items: T[], ctx: RuleContext):
 
 export type ItemStatus = "ready" | "needs_check" | "reserved" | "not_mine" | "rejected" | "used" | "unclear";
 
-export type ItemPatch = Partial<Pick<ItemLike, "name" | "confidence" | "mayContain" | "contentsKnown">> & { status?: ItemStatus };
+export type ItemPatch = Partial<Pick<ItemLike, "name" | "confidence" | "mayContain" | "contentsKnown">> & { status?: ItemStatus; evidence?: Evidence };
+
+/** The item's evidence with `tags` added to (or removed from) the tags the user cleared. */
+function withCleared(item: ItemLike, add: readonly RuleTag[], remove: readonly RuleTag[] = []): Evidence {
+  const cleared = [...new Set([...(item.evidence?.clearedTags ?? []), ...add])].filter((t) => !remove.includes(t));
+  const next: Evidence = { ...item.evidence };
+  delete next.clearedTags;
+  return cleared.length ? { ...next, clearedTags: cleared } : next;
+}
 
 /**
  * What an answer changes on the item. The rule filter then decides meals:
@@ -187,10 +198,11 @@ export function applyAnswer(
 
   if (q.kind === "rules") {
     if (answer === "has") {
-      return { status: "ready", contentsKnown: true, mayContain: [...new Set([...item.mayContain, ...q.tags])] };
+      return { status: "ready", contentsKnown: true, mayContain: [...new Set([...item.mayContain, ...q.tags])], evidence: withCleared(item, [], q.tags) };
     }
     if (answer === "none") {
-      return { status: "ready", contentsKnown: true, mayContain: item.mayContain.filter((t) => !q.tags.includes(t)) };
+      // Recorded so the item's own name ("Basil pesto") stops counting as tree nuts.
+      return { status: "ready", contentsKnown: true, mayContain: item.mayContain.filter((t) => !q.tags.includes(t)), evidence: withCleared(item, q.tags) };
     }
     if (answer === "unsure") return { status: "ready", contentsKnown: false };
   }
@@ -206,6 +218,8 @@ export function applyAnswer(
       confidence: "high",
       contentsKnown: isPlainFood(name, item.state),
       mayContain: [...new Set([...item.mayContain, ...matchTags(name, RULE_TAGS)])],
+      // Earlier answers were about the old name.
+      evidence: withCleared(item, [], RULE_TAGS),
     };
     // Naming it may raise a rules question next; otherwise it is ready.
     const next = reviewQuestion({ ...renamed, checkReason: null }, ctx);
@@ -214,6 +228,7 @@ export function applyAnswer(
       confidence: "high",
       contentsKnown: renamed.contentsKnown,
       mayContain: renamed.mayContain,
+      evidence: renamed.evidence,
       status: next.kind === "rules" ? "needs_check" : "ready",
     };
   }
@@ -273,4 +288,37 @@ export function groupFridge<T extends ItemLike>(items: T[], ctx: RuleContext): F
   s.ready = sortByUseBy(s.ready);
   s.reserved = sortByUseBy(s.reserved);
   return s;
+}
+
+// ---------- Countable amounts (partial reservations, 13 and 11) ----------
+
+const UNITS = new Set(
+  ("cup cups tbsp tsp tablespoon tablespoons teaspoon teaspoons g gram grams kg oz ounce ounces lb lbs pound pounds " +
+    "ml l liter liters litre litres can cans jar jars bottle bottles bag bags box boxes pack packs package packages " +
+    "carton cartons clove cloves slice slices pinch dash bunch bunches handful handfuls stick sticks loaf loaves " +
+    "head heads piece pieces portion portions serving servings half dozen")
+    .split(" "),
+);
+
+/**
+ * The count in a quantity like "x7", "7", "3x", "2 large" or "3 eggs", or
+ * null when it is an amount ("2 cups", "about 200 g") or missing. Only
+ * counted food is split between meals; everything else stays a whole item.
+ */
+export function countOf(quantity: string | null | undefined): number | null {
+  const q = (quantity ?? "").trim().toLowerCase();
+  const m = q.match(/^x\s*(\d{1,2})$/) ?? q.match(/^(\d{1,2})\s*x?$/) ?? q.match(/^(\d{1,2})\s+([a-z][a-z -]*)$/);
+  if (!m) return null;
+  if (m[2] && m[2].split(/[\s-]+/).some((w) => UNITS.has(w))) return null;
+  const n = Number(m[1]);
+  return n > 0 ? n : null;
+}
+
+/** How a counted item is shared with a recipe: the part to take and what stays, or null to take it whole. */
+export function splitCount(have: string | null, need: (string | null | undefined)[]): { take: number; rest: number } | null {
+  const h = countOf(have);
+  const n = need.map(countOf);
+  if (h === null || n.length === 0 || n.some((x) => x === null)) return null;
+  const take = (n as number[]).reduce((a, b) => a + b, 0);
+  return take < h ? { take, rest: h - take } : null;
 }

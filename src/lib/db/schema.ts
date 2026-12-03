@@ -103,6 +103,8 @@ export type Evidence = {
   text?: string;
   /** Where in the fridge, e.g. "top shelf", "door". */
   where?: string;
+  /** Rule tags the user said the item does not have ("No tree nuts" on a review card). */
+  clearedTags?: RuleTag[];
 };
 
 // ---------- Inventory ----------

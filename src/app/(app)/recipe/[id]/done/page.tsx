@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { loadRecipe, recheck } from "@/lib/data/recipes";
 import { storageAdvice } from "@/lib/foodkeeper";
+import { splitCount } from "@/lib/items";
 import { formatDay, today as todayIso } from "@/lib/time";
 import { ScreenView } from "@/components/screen-view";
 import { PageHeader } from "@/components/page-header";
@@ -30,10 +31,17 @@ export default async function DonePage({ params }: PageProps<"/recipe/[id]/done"
       if (!i || seen.has(i.id) || i.state === "pantry" || !["ready", "reserved"].includes(i.status)) return [];
       seen.add(i.id);
       const label = [g.quantity, g.name.toLowerCase()].filter(Boolean).join(" ");
+      // Counted food: "Used up" takes away only what the recipe used, so it is the default.
+      const split = splitCount(i.quantity, recipe.ingredients.filter((x) => x.itemId === i.id).map((x) => x.quantity));
       // Leftovers and cooked food are usually finished; whole packs usually are not.
-      const defaultChoice: DoneItem["defaultChoice"] = i.state === "leftover" || i.state === "cooked" ? "used" : "some";
-      const note =
-        i.status === "reserved" && i.reservedForMealId !== loaded.plannedMeal?.id ? "Saved for a planned meal" : i.quantity ? `You had ${i.quantity.replace(/^x/, "")}` : null;
+      const defaultChoice: DoneItem["defaultChoice"] = split || i.state === "leftover" || i.state === "cooked" ? "used" : "some";
+      const had = i.quantity ? `You had ${i.quantity.replace(/^x/, "")}` : null;
+      const note = [
+        i.status === "reserved" && i.reservedForMealId !== loaded.plannedMeal?.id ? "Saved for a planned meal" : had,
+        split ? `Used up takes away ${split.take}, ${split.rest} stay.` : null,
+      ]
+        .filter(Boolean)
+        .join(". ") || null;
       return [{ id: i.id, label, defaultChoice, note }];
     });
     if (recipe.leftovers) {

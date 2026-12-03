@@ -1,6 +1,7 @@
 // G10 Scan results. Figma 96:1291. Track B. Update 4: the Finish button stays
 // in view (sticky) instead of below the list; every scanned item can be
-// opened to correct it, and the ones to check can be skipped.
+// opened to correct it, and the ones to check can be skipped. After team
+// testing, only the items to check are listed open; the rest fold away.
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, count, desc, eq } from "drizzle-orm";
@@ -14,7 +15,21 @@ import { ScreenView } from "@/components/screen-view";
 import { PageHeader } from "@/components/page-header";
 import { ItemRow } from "@/components/item-row";
 import { TrackLink } from "@/components/track-link";
+import { Icon } from "@/components/icons";
 import { FrameViewer, type FrameData } from "./frame-viewer";
+
+/** A list that starts folded, so the screen shows the items to check first. */
+function Fold({ label, open = false, children }: { label: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details className="group" open={open}>
+      <summary className="section-label flex min-h-[44px] cursor-pointer list-none items-center gap-2">
+        <Icon name="chevron-right" size={16} className="transition-transform group-open:rotate-90" />
+        {label}
+      </summary>
+      <ul className="mt-1 flex flex-col gap-2">{children}</ul>
+    </details>
+  );
+}
 
 const SOURCE = { video: "your video", photo: "your photo", receipt: "your receipt", typed: "your list" } as const;
 
@@ -80,30 +95,23 @@ export default async function ResultsPage({ searchParams }: PageProps<"/add/resu
       />
 
       {frames.length > 0 && <FrameViewer frames={frames} />}
-      {frames.some((f) => f.boxes.length > 0) && (
-        <div className="flex gap-5 text-[14px]" aria-hidden>
-          <span className="flex items-center gap-2">
-            <span className="size-4 rounded-[3px] bg-ink" /> Added
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="size-4 rounded-[3px] border-2 border-dashed border-ink" /> Needs your check
-          </span>
-        </div>
-      )}
-
-      <section className="card grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2" aria-label="Summary">
-        <span className="text-right text-[24px] font-bold tabular-nums">{added.length}</span>
-        <span className="text-[16px]">ready to cook</span>
-        <span className="text-right text-[24px] font-bold tabular-nums">{toCheck.length}</span>
-        <span className="text-[16px]">{toCheck.length === 1 ? "needs" : "need"} your check first</span>
+      <section className={`card grid ${unclear.length > 0 ? "grid-cols-3" : "grid-cols-2"} gap-2 !py-3 text-center`} aria-label="Summary">
+        <p className="flex flex-col">
+          <span className="text-[22px] font-bold tabular-nums">{added.length}</span>
+          <span className="text-[13px] text-ink-2">ready to cook</span>
+        </p>
+        <p className="flex flex-col">
+          <span className="text-[22px] font-bold tabular-nums">{toCheck.length}</span>
+          <span className="text-[13px] text-ink-2">to check first</span>
+        </p>
         {unclear.length > 0 && (
-          <>
-            <span className="text-right text-[24px] font-bold text-ink-2 tabular-nums">{unclear.length}</span>
-            <span className="text-[16px] text-ink-2">couldn&apos;t see clearly, not added</span>
-          </>
+          <p className="flex flex-col">
+            <span className="text-[22px] font-bold text-ink-2 tabular-nums">{unclear.length}</span>
+            <span className="text-[13px] text-ink-2">not added</span>
+          </p>
         )}
         {updated > 0 && (
-          <p className="col-span-2 border-t border-line pt-2 text-[14px] text-ink-2">
+          <p className={`${unclear.length > 0 ? "col-span-3" : "col-span-2"} border-t border-line pt-2 text-[13px] text-ink-2`}>
             {updated} {updated === 1 ? "was" : "were"} already on your list and got the new photo.
           </p>
         )}
@@ -122,28 +130,18 @@ export default async function ResultsPage({ searchParams }: PageProps<"/add/resu
         </section>
       )}
       {added.length > 0 && (
-        <section className="flex flex-col gap-2" aria-labelledby="added">
-          <h2 id="added" className="section-label">
-            Added
-          </h2>
-          <ul className="flex flex-col gap-2">
-            {added.map((i) => (
-              <ItemRow key={i.id} item={i} today={today} />
-            ))}
-          </ul>
-        </section>
+        <Fold label={`Added: ${added.length} ${added.length === 1 ? "item" : "items"}`} open={toCheck.length === 0 && added.length <= 4}>
+          {added.map((i) => (
+            <ItemRow key={i.id} item={i} today={today} />
+          ))}
+        </Fold>
       )}
       {unclear.length > 0 && (
-        <section className="flex flex-col gap-2" aria-labelledby="unclear">
-          <h2 id="unclear" className="section-label">
-            Couldn&apos;t see clearly
-          </h2>
-          <ul className="flex flex-col gap-2">
-            {unclear.map((i) => (
-              <ItemRow key={i.id} item={i} today={today} muted detail={i.evidence.where ?? "Not added to meals"} right={<span />} />
-            ))}
-          </ul>
-        </section>
+        <Fold label={`Couldn't see clearly: ${unclear.length}`}>
+          {unclear.map((i) => (
+            <ItemRow key={i.id} item={i} today={today} muted detail={i.evidence.where ?? "Not added to meals"} right={<span />} />
+          ))}
+        </Fold>
       )}
       {notMine.length > 0 && (
         <p className="text-[14px] text-ink-2">

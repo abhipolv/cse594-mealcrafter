@@ -3,19 +3,22 @@ import { and, asc, eq, gt, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { PlanRow, Recipe } from "@/lib/db/schema";
 import { addDays, today as todayIso } from "@/lib/time";
-import { expiryOf } from "@/lib/items";
-import { mealForDay, thawNeeds } from "@/lib/plan-logic";
+import { countOf, expiryOf, splitCount } from "@/lib/items";
+import { mealForDay, ruleBreaks, thawNeeds } from "@/lib/plan-logic";
 import { getItems } from "./items";
+import { getProfile, ruleContext } from "./profile";
 
 export type Meal = typeof schema.plannedMeals.$inferSelect;
 
 /**
- * The 7 days shown on 12: yesterday (what was cooked) through 5 days ahead.
- * A rolling window, so on a Sunday the coming week is visible instead of a
- * week that is almost over.
+ * The days shown on 12: yesterday (what was cooked) through 6 days ahead, so
+ * every day offered by "Plan it for another day" (10) and "Move to another
+ * day" (13) is on the plan. A rolling window, so on a Sunday the coming week
+ * is visible instead of a week that is almost over.
  */
+export const PLAN_DAYS_AHEAD = 6;
 export function planWeek(todayDay = todayIso()): string[] {
-  return Array.from({ length: 7 }, (_, i) => addDays(todayDay, i - 1));
+  return Array.from({ length: PLAN_DAYS_AHEAD + 2 }, (_, i) => addDays(todayDay, i - 1));
 }
 
 /** Meals in the visible week plus the next one, so moves past Sunday still show. */
@@ -37,6 +40,46 @@ export async function reservedFor(userId: string, mealIds: string[]) {
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Puts counted food that was split for a meal (eggs x2 saved, eggs x5 left)
+ * back together: each released item takes in a ready item with the same name
+ * and kind, and that copy is removed.
+ */
+async function mergeSplits(tx: Tx, userId: string, ids: string[]) {
+  if (ids.length === 0) return;
+  const released = await tx
+    .select()
+    .from(schema.items)
+    .where(and(eq(schema.items.userId, userId), eq(schema.items.status, "ready"), inArray(schema.items.id, ids)));
+  for (const item of released) {
+    const have = countOf(item.quantity);
+    if (have === null) continue;
+    const [twin] = (
+      await tx
+        .select()
+        .from(schema.items)
+        .where(and(eq(schema.items.userId, userId), eq(schema.items.status, "ready"), eq(schema.items.name, item.name), eq(schema.items.state, item.state)))
+    ).filter((t) => t.id !== item.id && !ids.includes(t.id) && countOf(t.quantity) !== null && t.scanId === item.scanId);
+    if (!twin) continue;
+    await tx
+      .update(schema.items)
+      .set({ quantity: `x${have + countOf(twin.quantity)!}`, updatedAt: new Date() })
+      .where(eq(schema.items.id, item.id));
+    await tx.delete(schema.items).where(eq(schema.items.id, twin.id));
+  }
+}
+
+/** Frees the food saved for these meals (skip, swap, cook), merging split counted food back. */
+export async function releaseReserved(tx: Tx, userId: string, mealIds: string[]) {
+  if (mealIds.length === 0) return;
+  const freed = await tx
+    .update(schema.items)
+    .set({ status: "ready", reservedForMealId: null })
+    .where(and(eq(schema.items.userId, userId), eq(schema.items.status, "reserved"), inArray(schema.items.reservedForMealId, mealIds)))
+    .returning({ id: schema.items.id });
+  await mergeSplits(tx, userId, freed.map((f) => f.id));
+}
 
 async function snapshot(tx: Tx, userId: string) {
   const meals = await tx.select().from(schema.plannedMeals).where(eq(schema.plannedMeals.userId, userId));
@@ -80,10 +123,11 @@ export async function undoChange(userId: string, changeId: string): Promise<bool
       .where(and(eq(schema.plannedMeals.userId, userId), gt(schema.plannedMeals.createdAt, change.createdAt)));
     const toDelete = added.map((a) => a.id).filter((id) => !keep.has(id));
     // Items reserved now but not before go back to ready.
-    await tx
+    const freed = await tx
       .update(schema.items)
       .set({ status: "ready", reservedForMealId: null })
-      .where(and(eq(schema.items.userId, userId), eq(schema.items.status, "reserved")));
+      .where(and(eq(schema.items.userId, userId), eq(schema.items.status, "reserved")))
+      .returning({ id: schema.items.id });
     if (toDelete.length) await tx.delete(schema.plannedMeals).where(inArray(schema.plannedMeals.id, toDelete));
     for (const m of change.before.meals) {
       await tx
@@ -97,6 +141,9 @@ export async function undoChange(userId: string, changeId: string): Promise<bool
         .set({ status: r.status as "reserved", reservedForMealId: r.mealId })
         .where(and(eq(schema.items.id, r.itemId), eq(schema.items.userId, userId), inArray(schema.items.status, ["ready", "reserved"])));
     }
+    // Counted food split for a meal that is no longer planned goes back together.
+    const restored = new Set(change.before.reservations.filter((r) => r.status === "reserved").map((r) => r.itemId));
+    await mergeSplits(tx, userId, freed.map((f) => f.id).filter((id) => !restored.has(id)));
     await tx.update(schema.planChanges).set({ undoneAt: new Date() }).where(eq(schema.planChanges.id, changeId));
     return true;
   });
@@ -113,22 +160,28 @@ export async function putMealOnDay(tx: Tx, userId: string, day: string, title: s
       .update(schema.plannedMeals)
       .set({ status: "moved" })
       .where(inArray(schema.plannedMeals.id, existing.map((e) => e.id)));
-    await tx
-      .update(schema.items)
-      .set({ status: "ready", reservedForMealId: null })
-      .where(and(eq(schema.items.userId, userId), inArray(schema.items.reservedForMealId, existing.map((e) => e.id))));
+    await releaseReserved(tx, userId, existing.map((e) => e.id));
   }
   const [meal] = await tx.insert(schema.plannedMeals).values({ userId, day, title, recipe }).returning({ id: schema.plannedMeals.id });
   // Save the fridge food the recipe needs for this meal; pantry staples stay free.
-  const ids = (recipe?.ingredients ?? []).map((i) => i.itemId).filter((x): x is string => !!x);
+  // Counted food (eggs x7, recipe needs 2) is split: the saved part keeps the
+  // item's id, which the recipe points to, and the rest stays ready as a copy.
+  const ids = [...new Set((recipe?.ingredients ?? []).map((i) => i.itemId).filter((x): x is string => !!x))];
   if (ids.length) {
     const items = await tx
-      .select({ id: schema.items.id, state: schema.items.state, status: schema.items.status })
+      .select()
       .from(schema.items)
       .where(and(eq(schema.items.userId, userId), inArray(schema.items.id, ids)));
-    const reserve = items.filter((i) => i.status === "ready" && i.state !== "pantry").map((i) => i.id);
-    if (reserve.length) {
-      await tx.update(schema.items).set({ status: "reserved", reservedForMealId: meal.id }).where(inArray(schema.items.id, reserve));
+    for (const item of items.filter((i) => i.status === "ready" && i.state !== "pantry")) {
+      const need = recipe!.ingredients.filter((g) => g.itemId === item.id).map((g) => g.quantity);
+      const split = splitCount(item.quantity, need);
+      if (split) {
+        await tx.insert(schema.items).values({ ...item, id: undefined, quantity: `x${split.rest}`, updatedAt: new Date() });
+      }
+      await tx
+        .update(schema.items)
+        .set({ status: "reserved", reservedForMealId: meal.id, ...(split ? { quantity: `x${split.take}`, updatedAt: new Date() } : {}) })
+        .where(eq(schema.items.id, item.id));
     }
   }
   return { mealId: meal.id, replaced: existing.length > 0 };
@@ -139,15 +192,21 @@ export type DayRow = {
   meal: Meal | null;
   saved: { name: string; useBy: string | null }[];
   thaw: string[];
+  /** Rule filter reasons when a planned meal no longer fits the user's rules (rules changed after planning). */
+  breaks: string[];
 };
 
 /** Everything 12, 13 and 16 show: one row per day of this week. */
 export async function getWeekView(userId: string) {
   const today = todayIso();
   const days = planWeek(today);
-  const [meals, items] = await Promise.all([getMeals(userId, days[0], days[6]), getItems(userId, ["ready", "reserved"])]);
+  const [meals, items, profile] = await Promise.all([getMeals(userId, days[0], days[days.length - 1]), getItems(userId, ["ready", "reserved"]), getProfile(userId)]);
   const planItems = items.map((i) => ({ ...i, useByDay: expiryOf(i).day }));
   const thaw = thawNeeds(meals, planItems, today);
+  // Planned meals are checked against today's rules, so a rule added later shows a warning (no automatic replan).
+  const ctx = ruleContext(profile);
+  const recipeIds = [...new Set(meals.flatMap((m) => (m.status === "planned" ? (m.recipe?.ingredients ?? []) : []).map((g) => g.itemId)).filter((x): x is string => !!x))];
+  const recipeItems = recipeIds.length ? await getItems(userId, undefined, recipeIds) : [];
   const rows: DayRow[] = days.map((day) => {
     const meal = mealForDay(meals, day);
     return {
@@ -155,6 +214,7 @@ export async function getWeekView(userId: string) {
       meal,
       saved: meal ? planItems.filter((i) => i.status === "reserved" && i.reservedForMealId === meal.id).map((i) => ({ name: i.name, useBy: i.useByDay })) : [],
       thaw: meal ? thaw.filter((t) => t.meal.id === meal.id).map((t) => t.item.name) : [],
+      breaks: meal?.status === "planned" && day >= today ? ruleBreaks(meal, ctx.tags, ctx.customWords, recipeItems) : [],
     };
   });
   return { today, days, rows, meals, items: planItems };

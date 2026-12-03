@@ -7,7 +7,7 @@ const sam: RuleContext = { tags: ["peanuts", "tree_nuts"], customWords: [], frid
 const none: RuleContext = { tags: [], customWords: [], fridgeShared: false };
 
 describe("itemsFromRecognition", () => {
-  const rec = mockRecognize({ images: [{ data: Buffer.from(""), mediaType: "image/jpeg" }], source: "video", ruleTags: sam.tags });
+  const rec = mockRecognize({ images: [{ data: Buffer.from(""), mediaType: "image/jpeg" }], source: "photo", ruleTags: sam.tags });
   const items = itemsFromRecognition(rec, ["m0"], sam);
   const by = (name: string) => items.find((i) => i.name === name)!;
 

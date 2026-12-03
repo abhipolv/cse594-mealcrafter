@@ -80,6 +80,34 @@ describe("checkMeal gaps found in review", () => {
   });
 });
 
+describe("items the user checked on a review card", () => {
+  const cleared = ready("p", "Basil pesto", { evidence: { clearedTags: ["tree_nuts"] } });
+
+  it("lets the item's own name through after 'No tree nuts'", () => {
+    const r = checkMeal([{ name: "Basil pesto", itemId: "p" }], ["tree_nuts"], inv([cleared]));
+    expect(r).toEqual({ allowed: true, reasons: [] });
+  });
+
+  it("still removes a meal whose ingredient adds another keyword", () => {
+    const r = checkMeal([{ name: "Pesto with pine nuts", itemId: "p" }], ["tree_nuts"], inv([cleared]));
+    expect(r.allowed).toBe(false);
+  });
+
+  it("does not excuse the name when the item is flagged again or its contents are unknown", () => {
+    expect(checkMeal([{ name: "Basil pesto", itemId: "p" }], ["tree_nuts"], inv([{ ...cleared, mayContain: ["tree_nuts"] }])).allowed).toBe(false);
+    expect(checkMeal([{ name: "Basil pesto", itemId: "p" }], ["tree_nuts"], inv([{ ...cleared, contentsKnown: false }])).allowed).toBe(false);
+  });
+
+  it("only excuses the tag that was cleared", () => {
+    const sausage = ready("s", "Pork sausage", { evidence: { clearedTags: ["tree_nuts"] } });
+    expect(checkMeal([{ name: "Pork sausage", itemId: "s" }], ["pork"], inv([sausage])).allowed).toBe(false);
+  });
+
+  it("does not excuse the same word on an ingredient that is not linked to the item", () => {
+    expect(checkMeal([{ name: "Basil pesto" }], ["tree_nuts"], inv([cleared])).allowed).toBe(false);
+  });
+});
+
 describe("custom rules typed under + Other", () => {
   it("matches whole words only", () => {
     expect(matchWords("Mango salsa", ["mango"])).toEqual(["mango"]);

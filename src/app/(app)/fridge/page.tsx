@@ -68,7 +68,7 @@ export default async function FridgePage() {
           <Icon name="clock" size={22} className="mt-0.5 shrink-0" />
           <span className="flex flex-col gap-1">
             <span className="text-[16px] font-semibold">This list is {age} days old</span>
-            <span className="text-[14px] text-ink-2">Food may have been eaten or added since. A quick video keeps meals accurate.</span>
+            <span className="text-[14px] text-ink-2">Food may have been eaten or added since. A quick photo keeps meals accurate.</span>
             <span className="text-[15px] font-semibold">Scan again &gt;</span>
           </span>
         </Link>
@@ -87,7 +87,7 @@ export default async function FridgePage() {
 
       {empty && (
         <div className="note flex flex-col gap-3">
-          <p>Nothing here yet. Add food from a fridge video, a photo, a receipt or by typing it in.</p>
+          <p>Nothing here yet. Add food from a fridge photo or by typing it in.</p>
           <Link href="/add" className="btn-primary">
             Add food
           </Link>
@@ -154,7 +154,7 @@ export default async function FridgePage() {
         </section>
       )}
 
-      {updated && (updated.source === "video" || updated.source === "photo") && (
+      {updated && (updated.source === "photo") && (
         <section className="flex flex-col gap-2" aria-labelledby="unseen">
           <h2 id="unseen" className="section-label">
             Not seen
@@ -162,7 +162,7 @@ export default async function FridgePage() {
           <Link href="/add" className="card pressable flex items-center gap-3 border-line">
             <span className="flex flex-1 flex-col">
               <span className="text-[16px] font-semibold text-ink-2">Freezer and pantry</span>
-              <span className="text-[13px] text-ink-2">Add with a receipt or another video</span>
+              <span className="text-[13px] text-ink-2">Type them in or take another photo</span>
             </span>
             <Icon name="chevron-right" size={18} className="text-ink-2" />
           </Link>

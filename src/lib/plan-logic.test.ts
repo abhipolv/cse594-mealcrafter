@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mealForDay, moveTarget, thawNeeds, type PlanItem, type PlanMeal } from "./plan-logic";
+import { lateFor, mealForDay, moveTarget, ruleBreaks, thawNeeds, type PlanItem, type PlanMeal } from "./plan-logic";
 
 const at = new Date("2026-11-20T12:00:00Z");
 const meal = (id: string, day: string, title: string, status: PlanMeal["status"] = "planned"): PlanMeal => ({ id, day, title, status, createdAt: at });
@@ -35,5 +35,45 @@ describe("moveTarget", () => {
   it("finds nothing when the food would be past its date", () => {
     const early = { ...spinach, useByDay: "2026-11-26" };
     expect(moveTarget(pasta, days, [pasta], [early], new Set(["p"]), "2026-11-23")).toBeNull();
+  });
+});
+
+describe("ruleBreaks", () => {
+  const recipe = {
+    title: "Carbonara",
+    ingredients: [
+      { name: "Spaghetti", quantity: "200 g" },
+      { name: "Bacon", quantity: "4 slices", itemId: "b" },
+      { name: "Parmesan", itemId: "gone" },
+    ],
+  };
+  const bacon = { id: "b", name: "Bacon", status: "reserved", mayContain: ["pork" as const], contentsKnown: true };
+
+  it("is empty when the meal still fits the rules, even with food saved or missing", () => {
+    expect(ruleBreaks({ title: "Carbonara", recipe }, ["peanuts"], [], [bacon])).toEqual([]);
+  });
+
+  it("explains which ingredient breaks a new rule", () => {
+    expect(ruleBreaks({ title: "Carbonara", recipe }, ["pork"], [], [bacon])).toEqual(["Bacon: pork", "Bacon: may contain pork"]);
+    expect(ruleBreaks({ title: "Carbonara", recipe }, [], ["spaghetti"], [bacon])).toEqual(["Spaghetti: spaghetti"]);
+  });
+
+  it("checks the title of a meal planned without a recipe", () => {
+    expect(ruleBreaks({ title: "Spinach and feta pasta", recipe: null }, ["milk"], ["spinach"], [])).toEqual([
+      "Spinach and feta pasta: milk",
+      "Spinach and feta pasta: spinach",
+    ]);
+    expect(ruleBreaks({ title: "Leftovers", recipe: null }, ["pork"], [], [])).toEqual([]);
+  });
+});
+
+describe("lateFor", () => {
+  const food = [
+    { name: "Spinach", useBy: "2026-11-26" },
+    { name: "Rice", useBy: null },
+  ];
+  it("lists food whose use-by date is before the chosen day", () => {
+    expect(lateFor("2026-11-27", food)).toEqual([{ name: "Spinach", useBy: "2026-11-26" }]);
+    expect(lateFor("2026-11-26", food)).toEqual([]); // the use-by day itself is fine
   });
 });

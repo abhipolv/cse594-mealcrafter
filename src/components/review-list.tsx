@@ -46,10 +46,12 @@ export function ReviewList({ cards, screen }: { cards: ReviewCardData[]; screen:
       ))}
       {visible.map((c) => (
         <ReviewCard
-          key={c.id}
+          // A new question for the same item (after naming it) starts a fresh card.
+          key={`${c.id}:${c.question.question}`}
           card={c}
           screen={screen}
           onDone={(label, checkId) => setDone((all) => [...all, { id: c.id, title: c.title, label, checkId }])}
+          onOpen={() => setSkipped((s) => s.filter((x) => x !== c.id))}
           onSkip={() => setSkipped((s) => [...s.filter((x) => x !== c.id), c.id])}
           canSkip={queue.length > 1}
         />
@@ -104,12 +106,15 @@ function ReviewCard({
   card,
   screen,
   onDone,
+  onOpen,
   onSkip,
   canSkip,
 }: {
   card: ReviewCardData;
   screen: string;
   onDone: (label: string, checkId: string) => void;
+  /** The answer was saved but the item has a follow-up question; the refreshed card asks it. */
+  onOpen: () => void;
   onSkip: () => void;
   canSkip: boolean;
 }) {
@@ -130,6 +135,7 @@ function ReviewCard({
     }
     track("check_answer", screen, { itemId: card.id, question: q.question, answer: r.label, kind: q.kind });
     if (answer === "skip") onSkip();
+    else if (r.stillOpen) onOpen();
     else onDone(r.label, r.checkId);
   }
 
