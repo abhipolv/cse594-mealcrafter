@@ -16,10 +16,9 @@ pnpm dev                        # http://localhost:3000, log in with sam-demo (l
 
 The AI runs in mock mode by default, so no API key is needed. Coding agents: read `AGENTS.md`.
 
-## How it is deployed
+## Deployment
 
-- Pull requests: GitHub Actions runs lint, typecheck, unit tests, migrations, build and a browser smoke test (`ci.yml`), and deploys a Vercel preview whose link is posted on the PR (`deploy.yml`).
-- `main`: `deploy.yml` applies new migrations to the Supabase database, then deploys to Vercel production. Vercel's own Git integration is off; all deploys go through GitHub Actions.
+During the Fall 2026 study, the app ran on Vercel with a Supabase database and photo storage. The deployment was shut down on 2026-12-19 after the course ended. The Vercel project and the Supabase project were deleted together with the database and the stored photos. Pull requests still run the checks in `ci.yml`.
 
 ## Data and privacy
 
