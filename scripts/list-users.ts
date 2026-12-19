@@ -1,6 +1,5 @@
 // Lists every login code.
 //   pnpm user:list         local database (.env.local)
-//   pnpm user:list:prod    production database (.env.production.local, Abhi's machine)
 import { asc, eq } from "drizzle-orm";
 import { db, schema, client } from "./db";
 

@@ -1,8 +1,10 @@
 # MealCrafter: notes for coding agents
 
+The course has ended. The hosted deployment on Vercel and Supabase was shut down on 2026-12-19. No live site, preview deployment or production database exists. Local development with `pnpm setup` still works.
+
 MealCrafter is a phone-first web app for CSE 594 (Human-AI Interaction, Fall 2026). It keeps track of what is in a student's fridge from a video, photo, receipt or typed entry, asks the user to check uncertain items, and suggests meals they can cook now within their food rules. Real participants use it in a study during the week of Dec 1, so correctness and the study log matter more than polish. Everything the study needs is merged by Sunday, Nov 29.
 
-The backend parts are done: database, study-code login, the AI layer, the rule filter, the study log and deploys. Most screens are still placeholders. Your job is usually to build one screen from its Figma frame and connect it to those parts.
+The backend parts are done: database, study-code login, the AI layer, the rule filter and the study log. Most screens are still placeholders. Your job is usually to build one screen from its Figma frame and connect it to those parts.
 
 ## The team and what you can use
 
@@ -13,9 +15,7 @@ Four students (Abhi, Omer, Ahmad, Jeff) each own one track of screens and each w
 | GitHub repo (public) | Everyone, write access | Branches, PRs, issues. Each screen has an issue (labels `track-A` to `track-D`) with its Figma link, the Stage 2 updates and a "done when" checklist. Work from the issue. |
 | Figma file | Link in `src/lib/screens.ts` | Build from the frame (`figmaNode`). With the Figma MCP tools, fetch the frame's screenshot and design context first. Without them, ask your human for a screenshot. Never edit the Figma file. |
 | Local Postgres (Docker) | Everyone | `pnpm setup` creates it with the demo persona Sam (code `sam-demo`). Do all development and testing here. |
-| Supabase (production database and photo storage) | Team members, dashboard only | Do not connect to it, query it or migrate it. Production secrets exist only on Abhi's machine; do not ask for them or create `.env.production.local`. Merging to `main` runs production migrations automatically. |
-| Vercel (hosting) | Abhi only | Not needed. Each PR gets a preview link from CI, and merging to `main` deploys the live site. |
-| AI models (OpenRouter) | Live site only | Use `AI_MODE=mock` (the default). Do not add API keys or call a model from your machine. |
+| AI models (OpenRouter) | No one | Use `AI_MODE=mock` (the default). Do not add API keys or call a model from your machine. |
 
 Coordination (owners, decisions, schedule) lives in the team's Stage 3 planner doc; your human has the link. The setup guide for humans is in the README.
 
@@ -107,7 +107,7 @@ pnpm user:list               # login codes in the local database
 2. Build, then run `pnpm check` and click through the screen at phone width, logged in as `sam-demo`.
 3. Commit with short, imperative messages ("Build the G02 never-eat screen").
 4. Open a PR titled with the track and screen (`[B] G11 Check items`), fill in the template, and write `Closes #<issue>` in the body.
-5. CI must pass. Open the preview link that CI posts on the PR on a phone. Your human merges their own PR once it is green; no review is required.
+5. CI must pass. Your human merges their own PR once it is green; no review is required.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
